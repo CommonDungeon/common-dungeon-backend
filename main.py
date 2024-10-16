@@ -1,8 +1,14 @@
+from gevent import monkey
+# Call monkey.patch_all() as early as possible to fix thread handling.
+monkey.patch_all()
+
+
 import firebase
 import os
 from flask import Flask, jsonify, request, Response
 import time
 import queue
+from gevent.pywsgi import WSGIServer
 
 app = Flask(__name__)
 
@@ -28,15 +34,21 @@ def test_post_data():
 
 @app.route('/stream')
 def test_stream():
+    print('test_stream')
+
     def event_stream():
+        print('event_stream')
         while True:
+            print('while True:')
             data = test_data_queue.get()
+            print('test_data_queue.get()')
             yield f"data: {data}\n\n"
     return Response(event_stream(), mimetype="text/event-stream")
 
 
 @app.route('/update')
 def update_data():
+    print('Update')
     test_data_queue.put(f"New update at {time.ctime()}\n")
     return {"update_response": "Update added to queue!"}
 
@@ -44,4 +56,5 @@ def update_data():
 if __name__ == '__main__':
     project_url = str(os.getenv('FIREBASE_PROJECT'))
     firebase.init_firebase(project_url)
-    app.run(debug=True)
+    http_server = WSGIServer(('0.0.0.0', 8080), app)
+    http_server.serve_forever()
