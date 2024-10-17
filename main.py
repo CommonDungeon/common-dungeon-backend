@@ -2,15 +2,20 @@ from gevent import monkey
 # Call monkey.patch_all() as early as possible to fix thread handling.
 monkey.patch_all()
 
-
+from request.flaskbase import app
 import firebase
+from source import itemssource, magicshopsource, channelssource, playerssource, staticshopsource, postssource, \
+    consolesource, rolepermissionssourse
 import os
-from flask import Flask, jsonify, request, Response
+from flask import jsonify, request, Response
 import time
 import queue
 from gevent.pywsgi import WSGIServer
+from dotenv import load_dotenv
 
-app = Flask(__name__)
+# Import requests.
+# noinspection PyUnresolvedReferences
+from request import magicshoprequests
 
 
 test_data_queue = queue.Queue()
@@ -53,8 +58,23 @@ def update_data():
     return {"update_response": "Update added to queue!"}
 
 
-if __name__ == '__main__':
+def init_sources(is_test: bool):
     project_url = str(os.getenv('FIREBASE_PROJECT'))
     firebase.init_firebase(project_url)
-    http_server = WSGIServer(('0.0.0.0', 8080), app)
+    itemssource.init_items_source(is_test)
+    magicshopsource.init_shop_source(is_test)
+    channelssource.init_channels_source(is_test)
+    playerssource.init_players_source(is_test)
+    staticshopsource.init_static_shop_source(is_test)
+    postssource.init_posts_source(is_test)
+    consolesource.init_console_source(is_test)
+    rolepermissionssourse.init_role_permissions_source(is_test)
+
+
+load_dotenv()
+
+if __name__ == '__main__':
+    is_test = True
+    init_sources(is_test)
+    http_server = WSGIServer(('0.0.0.0', 8081), app)
     http_server.serve_forever()
