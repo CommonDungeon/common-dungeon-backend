@@ -76,5 +76,5 @@ load_dotenv()
 if __name__ == '__main__':
     is_test = True
     init_sources(is_test)
-    http_server = WSGIServer(('0.0.0.0', 8081), app)
+    http_server = WSGIServer(('0.0.0.0', 8080), app)
     http_server.serve_forever()
