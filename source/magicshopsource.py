@@ -7,7 +7,7 @@ global shop_ref
 def init_shop_source(is_test: bool):
     prefix = "/test" if is_test else ""
     global shop_ref
-    shop_ref = db.reference(f"{prefix}/backend/magic_shop_items")
+    shop_ref = db.reference(f"{prefix}/magic_shop_items")
 
 
 def get_magic_shop_items() -> list:

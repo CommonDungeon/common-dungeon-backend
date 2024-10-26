@@ -6,11 +6,6 @@ from request import flaskbase
 from source import sources
 
 
-# Import and thus init requests.
-# noinspection PyUnresolvedReferences
-from request import magicshoprequests
-
-
 if __name__ == '__main__':
     sources.init_sources()
     flaskbase.init_flask()
