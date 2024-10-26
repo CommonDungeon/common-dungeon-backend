@@ -10,5 +10,5 @@ from request import home, magicshoprequests
 
 
 def init_flask():
-    http_server = WSGIServer(('0.0.0.0', 8081), app)
+    http_server = WSGIServer(('0.0.0.0', 8080), app)
     http_server.serve_forever()
