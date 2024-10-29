@@ -1,12 +1,13 @@
 from flask import Flask
+from flask_cors import CORS
 from gevent.pywsgi import WSGIServer
 
 app = Flask(__name__)
+CORS(app, origins=["https://commondnd.com"])
 
 # Import and thus initialize requests.
 # noinspection PyUnresolvedReferences
 from request import home, magicshoprequests
-# noinspection PyUnresolvedReferences
 
 
 def init_flask():
