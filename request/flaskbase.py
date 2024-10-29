@@ -1,13 +1,25 @@
 from flask import Flask
 from flask_cors import CORS
 from gevent.pywsgi import WSGIServer
+from authlib.integrations.flask_client import OAuth
+from datetime import timedelta
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
 
 app = Flask(__name__)
-CORS(app, origins=["https://commondnd.com"])
+app.secret_key = os.getenv('SECRET_KEY')
+app.permanent_session_lifetime = timedelta(days=7)  # Session expires after 7 days
+app.config['SESSION_PERMANENT'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'None'
+app.config['SESSION_COOKIE_SECURE'] = True
+oauth = OAuth(app)
+CORS(app, supports_credentials=True, origins=["https://commondnd.com"])
 
 # Import and thus initialize requests.
 # noinspection PyUnresolvedReferences
-from request import home, magicshoprequests
+from request import home, magicshoprequests, authorization
 
 
 def init_flask():

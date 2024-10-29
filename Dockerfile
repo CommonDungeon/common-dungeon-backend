@@ -5,7 +5,7 @@ WORKDIR /app
 COPY . .
 
 RUN python3 -m pip install --upgrade pip
-RUN python3 -m pip install -U python-dotenv firebase_admin gevent Flask flask-cors
+RUN python3 -m pip install -U python-dotenv firebase_admin gevent Flask flask-cors authlib
 
 EXPOSE 8080
 
