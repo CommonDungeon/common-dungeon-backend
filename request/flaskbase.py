@@ -19,7 +19,7 @@ app.config['SESSION_PERMANENT'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'None'
 app.config['SESSION_COOKIE_SECURE'] = True
 oauth = OAuth(app)
-CORS(app, supports_credentials=True, origins=["https://commondnd.com/"])
+CORS(app, supports_credentials=True, origins=["https://commondnd.com"], allow_headers=["Content-Type", "Authorization"])
 
 # Import and thus initialize requests.
 # noinspection PyUnresolvedReferences

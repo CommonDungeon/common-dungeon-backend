@@ -29,7 +29,7 @@ def login():
 @app.route('/auth/discord/callback')
 def callback():
     token = discord.authorize_access_token()  # Complete the OAuth2 flow.
-    user = discord.get('https://discord.com/api/users/@me').json()
+    user = discord.get('https://discord.com/api/v10/users/@me').json()
     access_token = token['access_token']
     authorizationsource.add_session(
         auth_token=access_token,
@@ -47,9 +47,12 @@ def callback():
 def get_user():
     token = requestutils.extract_token()
     if token:
-        user_data = authorizationsource.get_session(token)
-        if user_data:
-            return jsonify(user_data)
+        if requestutils.check_discord_token(token):
+            user_data = authorizationsource.get_session(token)
+            if user_data:
+                return jsonify(user_data)
+        else:
+            authorizationsource.remove_session(token)
     return redirect(web_endpoint)
 
 
