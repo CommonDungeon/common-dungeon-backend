@@ -6,6 +6,10 @@ from datetime import timedelta
 from dotenv import load_dotenv
 import os
 
+prod_web_endpoint = 'https://commondnd.com/'
+dev_web_endpoint = 'http://localhost:3000/'
+web_endpoint = prod_web_endpoint
+
 load_dotenv()
 
 app = Flask(__name__)
@@ -15,13 +19,13 @@ app.config['SESSION_PERMANENT'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'None'
 app.config['SESSION_COOKIE_SECURE'] = True
 oauth = OAuth(app)
-CORS(app, supports_credentials=True, origins=["https://commondnd.com"])
+CORS(app, supports_credentials=True, origins=["https://commondnd.com/"])
 
 # Import and thus initialize requests.
 # noinspection PyUnresolvedReferences
-from request import home, magicshoprequests, authorization
+from request import home, magicshoprequests, authorizationrequests
 
 
 def init_flask():
-    http_server = WSGIServer(('0.0.0.0', 8080), app)
+    http_server = WSGIServer(('0.0.0.0', 8081), app)
     http_server.serve_forever()
