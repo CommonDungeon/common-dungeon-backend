@@ -2,8 +2,10 @@ from request.flaskbase import app, oauth, web_endpoint
 import os
 from flask import jsonify, redirect
 from dotenv import load_dotenv
-from source import authorizationsource
+from controller import authorization
 from request import requestutils
+from typing import Optional
+from model.session import Session
 
 load_dotenv()
 
@@ -31,14 +33,8 @@ def callback():
     token = discord.authorize_access_token()  # Complete the OAuth2 flow.
     user = discord.get('https://discord.com/api/v10/users/@me').json()
     access_token = token['access_token']
-    authorizationsource.add_session(
-        auth_token=access_token,
-        user_data={
-            'id': user['id'],
-            'username': user['username'],
-            'global_name': user['global_name'],
-            'avatar': user['avatar']
-        }
+    authorization.add_session(
+        session=Session.from_json(auth_token=access_token, player_session_data_json=user)
     )
     return redirect(f'{web_endpoint}?token={access_token}')
 
@@ -48,11 +44,12 @@ def get_user():
     token = requestutils.extract_token()
     if token:
         if requestutils.check_discord_token(token):
-            user_data = authorizationsource.get_session(token)
-            if user_data:
+            session: Optional[Session] = authorization.get_session(token)
+            if session:
+                user_data = session.to_json_without_token()
                 return jsonify(user_data)
         else:
-            authorizationsource.remove_session(token)
+            authorization.remove_session(token)
     return redirect(web_endpoint)
 
 
@@ -60,5 +57,5 @@ def get_user():
 def logout():
     token = requestutils.extract_token()
     if token:
-        authorizationsource.remove_session(token)
+        authorization.remove_session(token)
     return jsonify({"message": "Log out successful!"}), 200

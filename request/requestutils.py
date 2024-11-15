@@ -1,6 +1,10 @@
 from typing import Optional
 from flask import request
 import requests
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 def extract_token() -> Optional[str]:
@@ -11,8 +15,18 @@ def extract_token() -> Optional[str]:
     return None
 
 
+def check_token(token) -> bool:
+    return check_discord_token(token) or check_bot_secret(token)
+
+
+def check_bot_secret(bot_secret) -> bool:
+    discord_bot_secret = os.getenv("DISCORD_BOT_SECRET")
+    test_discord_bot_secret = os.getenv("TEST_DISCORD_BOT_SECRET")
+    return bot_secret == discord_bot_secret or bot_secret == test_discord_bot_secret
+
+
 def check_discord_token(token):
-    url = "https://discord.com/api/v10/users/@me"
+    url = "https://discord.com/api/v10/users/@me"  # TODO: remove or extract into a variable the discord api version
     headers = {
         "Authorization": f"Bearer {token}"
     }

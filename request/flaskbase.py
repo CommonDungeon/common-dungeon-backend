@@ -23,7 +23,7 @@ CORS(app, supports_credentials=True, origins=["https://commondnd.com"], allow_he
 
 # Import and thus initialize requests.
 # noinspection PyUnresolvedReferences
-from request import home, magicshoprequests, authorizationrequests
+from request import home, magicshoprequests, authorizationrequests, charactersrequests
 
 
 def init_flask():
