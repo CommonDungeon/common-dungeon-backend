@@ -1,8 +1,9 @@
 from typing import Optional
-from flask import request
+from flask import request, jsonify
 import requests
 import os
 from dotenv import load_dotenv
+from controller import authorization
 
 load_dotenv()
 
@@ -39,3 +40,11 @@ def check_discord_token(token):
         return False  # Token is invalid or expired
     else:
         response.raise_for_status()  # Raise any other unexpected errors
+
+
+def execute_admin_request(action):
+    token = extract_token()
+    if token and check_token(token) and authorization.is_admin(token):
+        return action()
+    else:
+        return jsonify({'message': 'Unauthorized request.'}), 401

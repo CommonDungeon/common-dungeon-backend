@@ -1,6 +1,6 @@
 import firebase
 from dotenv import load_dotenv
-from source import magicshopsource, authorizationsource, playerssource
+from source import magicshopsource, authorizationsource, playerssource, channelssource
 import os
 
 
@@ -12,3 +12,4 @@ def init_sources():
     magicshopsource.init_shop_source(is_test)
     playerssource.init_players_source(is_test)
     authorizationsource.init_authorization_source(is_test)
+    channelssource.init_channels_source(is_test)
