@@ -1,6 +1,7 @@
 from request.flaskbase import app
 from model.addsessiondata import AddSessionData
 from model.addplayerdata import AddPlayerData
+from model.addcharacterdata import AddCharacterData, AddCharacterDataClass
 from controller import characters
 from flask import request, jsonify
 from request import requestutils
@@ -57,6 +58,32 @@ def add_player():
             class_name=request_json['class_name']
         )
         if characters.add_player(add_player_data):
+            return jsonify({'message': 'Player added.'}), 200
+        else:
+            return jsonify({'message': 'Player was not added.'}), 418
+
+    return requestutils.execute_admin_request(add_player_action)
+
+
+@app.route('/add_character', methods=['POST'])
+def add_character():
+    def add_player_action():
+        request_json = request.json
+        add_character_data = AddCharacterData(
+            player_id=request_json['player_id'],
+            character_name=request_json['character_name'],
+            character_level=request_json['character_level'],
+            classes_data=list(
+                map(
+                    lambda class_data_json: AddCharacterDataClass(
+                        class_name=class_data_json['class_name'],
+                        class_level=class_data_json['class_level']
+                    ),
+                    request_json['classes_data']
+                )
+            )
+        )
+        if characters.add_character(add_character_data):
             return jsonify({'message': 'Player added.'}), 200
         else:
             return jsonify({'message': 'Player was not added.'}), 418
