@@ -67,7 +67,7 @@ def add_player():
 
 @app.route('/add_character', methods=['POST'])
 def add_character():
-    def add_player_action():
+    def add_character_action():
         request_json = request.json
         add_character_data = AddCharacterData(
             player_id=request_json['player_id'],
@@ -84,8 +84,58 @@ def add_character():
             )
         )
         if characters.add_character(add_character_data):
-            return jsonify({'message': 'Player added.'}), 200
+            return jsonify({'message': 'Character added.'}), 200
         else:
-            return jsonify({'message': 'Player was not added.'}), 418
+            return jsonify({'message': 'Character was not added.'}), 418
 
-    return requestutils.execute_admin_request(add_player_action)
+    return requestutils.execute_admin_request(add_character_action)
+
+
+@app.route('/delete_character', methods=['POST'])
+def delete_character():
+    def delete_character_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        character_name = request_json['character_name']
+        if characters.delete_character(player_id, character_name):
+            return jsonify({'message': 'Character deleted.'}), 200
+        else:
+            return jsonify({'message': 'Character was not deleted.'}), 418
+
+    return requestutils.execute_admin_request(delete_character_action)
+
+
+@app.route('/change_character_name', methods=['POST'])
+def change_character_name():
+    def change_character_name_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        old_character_name = request_json['old_character_name']
+        new_character_name = request_json['new_character_name']
+        if characters.change_character_name(player_id, old_character_name, new_character_name):
+            return jsonify({'message': 'Character name changed.'}), 200
+        else:
+            return jsonify({'message': 'Character name was not changed.'}), 418
+
+    return requestutils.execute_admin_request(change_character_name_action)
+
+
+@app.route('/swap_character_class_levels', methods=['POST'])
+def swap_character_class_levels():
+    def swap_character_class_levels_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        character_name = request_json['character_name']
+        class_to_remove_from = request_json['class_to_remove_from']
+        class_to_add_to = request_json['class_to_add_to']
+        if characters.swap_class_levels(
+            player_id=player_id,
+            character_name=character_name,
+            class_to_remove_from=class_to_remove_from,
+            class_to_add_to=class_to_add_to
+        ):
+            return jsonify({'message': 'Character class levels swapped.'}), 200
+        else:
+            return jsonify({'message': 'Character class levels were not swapped.'}), 418
+
+    return requestutils.execute_admin_request(swap_character_class_levels_action)

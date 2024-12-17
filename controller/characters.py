@@ -482,7 +482,7 @@ def add_character(add_character_data: AddCharacterData) -> bool:
     return True
 
 
-def delete_character(player_id, character_name):
+def delete_character(player_id, character_name) -> bool:
     player: Player = charactersprovider.get_player(player_id)
     index = -1
     for character in player.characters:
@@ -491,16 +491,18 @@ def delete_character(player_id, character_name):
             player.characters.pop(index)
             break
     charactersprovider.add_or_update_player(player)
+    return True
 
 
-def change_character_name(player_id, old_name, new_name):
+def change_character_name(player_id, old_name, new_name) -> bool:
     player: Player = charactersprovider.get_player(player_id)
     character = find_character_or_throw(player, old_name)
     character.character_name = new_name
     charactersprovider.add_or_update_player(player)
+    return True
 
 
-def swap_class_levels(player_id, character_name, class_to_remove_from, class_to_add_to):
+def swap_class_levels(player_id, character_name, class_to_remove_from, class_to_add_to) -> bool:
     player = charactersprovider.get_player(player_id)
     character = find_character_or_throw(player, character_name)
     was_level_removed = False
@@ -523,6 +525,7 @@ def swap_class_levels(player_id, character_name, class_to_remove_from, class_to_
     elif was_level_removed and not was_level_added:
         add_class_to_character_data(character, {class_to_add_to: 1}, False)
     charactersprovider.add_or_update_player(player)
+    return True
 
 
 def find_character_or_throw(player: Player, character_name) -> Character:
