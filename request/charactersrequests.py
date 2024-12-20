@@ -2,6 +2,8 @@ from request.flaskbase import app
 from model.addsessiondata import AddSessionData
 from model.addplayerdata import AddPlayerData
 from model.addcharacterdata import AddCharacterData, AddCharacterDataClass
+from model.playerrole import player_role_from_name
+from model.playerstatus import player_status_from_name
 from controller import characters
 from flask import request, jsonify
 from request import requestutils
@@ -139,3 +141,31 @@ def swap_character_class_levels():
             return jsonify({'message': 'Character class levels were not swapped.'}), 418
 
     return requestutils.execute_admin_request(swap_character_class_levels_action)
+
+
+@app.route('/change_player_role', methods=['POST'])
+def change_player_role():
+    def change_player_role_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        new_player_role = player_role_from_name(request_json['player_role'])
+        if new_player_role and characters.change_role(player_id, new_player_role):
+            return jsonify({'message': 'Player role was changed.'}), 200
+        else:
+            return jsonify({'message': 'Player role was not changed.'}), 418
+
+    return requestutils.execute_admin_request(change_player_role_action)
+
+
+@app.route('/change_player_status', methods=['POST'])
+def change_player_status():
+    def change_player_status_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        new_player_status = player_status_from_name(request_json['player_status'])
+        if new_player_status and characters.change_status(player_id, new_player_status):
+            return jsonify({'message': 'Player status was changed.'}), 200
+        else:
+            return jsonify({'message': 'Player status was not changed.'}), 418
+
+    return requestutils.execute_admin_request(change_player_status_action)

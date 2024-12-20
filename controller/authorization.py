@@ -15,7 +15,7 @@ def is_admin(token) -> bool:
         return True
     session = get_session(token)
     if session:
-        # TODO: characters.is_admin(session.player_session_data.player_id)
+        characters.is_admin(session.player_session_data.player_id)
         return False
 
 

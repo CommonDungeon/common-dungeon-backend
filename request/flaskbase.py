@@ -1,9 +1,9 @@
 from flask import Flask
 from flask_cors import CORS
-from gevent.pywsgi import WSGIServer
 from authlib.integrations.flask_client import OAuth
 from datetime import timedelta
 from dotenv import load_dotenv
+from flask_socketio import SocketIO
 import os
 
 prod_web_endpoint = 'https://commondnd.com/'
@@ -20,6 +20,7 @@ app.config['SESSION_COOKIE_SAMESITE'] = 'None'
 app.config['SESSION_COOKIE_SECURE'] = True
 oauth = OAuth(app)
 CORS(app, supports_credentials=True, origins=["https://commondnd.com"], allow_headers=["Content-Type", "Authorization"])
+socketio = SocketIO(app, cors_allowed_origins=["https://commondnd.com"], async_mode="gevent")
 
 # Import and thus initialize requests.
 # noinspection PyUnresolvedReferences
@@ -28,5 +29,4 @@ from request import home, magicshoprequests, authorizationrequests, charactersre
 
 
 def init_flask():
-    http_server = WSGIServer(('0.0.0.0', 8081), app)
-    http_server.serve_forever()
+    socketio.run(app, host='0.0.0.0', port=8081)

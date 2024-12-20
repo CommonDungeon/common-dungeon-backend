@@ -11,6 +11,8 @@ from model.addcharacterdata import AddCharacterData
 from model.inventorymessage import InventoryMessage
 from model.reserveditemmessage import ReservedItemMessage
 from model.rarity import rarity_strings_to_rarity
+from model.playerstatus import PlayerStatus
+from model.playerrole import PlayerRole
 from typing import Optional
 from util import charactersutils
 
@@ -435,6 +437,8 @@ def add_player(add_player_data: AddPlayerData) -> bool:
         Player(
             player_id=add_player_data.player_id,
             name=add_player_data.player_name,
+            player_role=PlayerRole.Regular,
+            player_status=PlayerStatus.Active,
             player_level=1,
             sessions_on_this_level=0,
             common_tokens=0,
@@ -575,3 +579,21 @@ def change_player_id(old_id, new_id):
     player_data.player_id = new_id_str
     charactersprovider.add_or_update_player(player_data)
     charactersprovider.delete_player(old_id_str)
+
+
+def is_admin(player_id) -> bool:
+    return charactersprovider.get_player(player_id).player_role == PlayerRole.Admin
+
+
+def change_role(player_id, new_player_role: PlayerRole) -> bool:
+    player = charactersprovider.get_player(player_id)
+    player.player_role = new_player_role
+    charactersprovider.add_or_update_player(player)
+    return True
+
+
+def change_status(player_id, new_player_status: PlayerStatus) -> bool:
+    player = charactersprovider.get_player(player_id)
+    player.player_status = new_player_status
+    charactersprovider.add_or_update_player(player)
+    return True
