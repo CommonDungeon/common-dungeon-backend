@@ -1,4 +1,5 @@
 from request.flaskbase import app
+from flask_cors import cross_origin
 from model.addsessiondata import AddSessionData
 from model.addplayerdata import AddPlayerData
 from model.addcharacterdata import AddCharacterData, AddCharacterDataClass
@@ -8,11 +9,27 @@ from controller import characters
 from flask import request, jsonify
 from request import requestutils
 from source import playerssource
+from typing import Optional
+from model.session import Session
+from controller import authorization
 
 
 @app.route('/get_active_players')
 def get_active_players():
     return playerssource.get_players_by_status(player_status=PlayerStatus.Active.name)
+
+
+@app.route('/get_own_player_data')
+@cross_origin(supports_credentials=True, origins=["http://localhost:3000", "https://commondnd.com"])
+def get_own_player_data():
+    token = requestutils.extract_token()
+    if token and requestutils.check_token(token):
+        session: Optional[Session] = authorization.get_session(token)
+        if session:
+            return jsonify(playerssource.get_player(session.player_session_data.player_id)), 200
+        else:
+            return jsonify({'message': 'Session not found.'}), 401
+    return jsonify({'message': 'Invalid token.'}), 401
 
 
 @app.route('/add_player_session', methods=['POST'])
