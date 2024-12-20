@@ -3,10 +3,16 @@ from model.addsessiondata import AddSessionData
 from model.addplayerdata import AddPlayerData
 from model.addcharacterdata import AddCharacterData, AddCharacterDataClass
 from model.playerrole import player_role_from_name
-from model.playerstatus import player_status_from_name
+from model.playerstatus import player_status_from_name, PlayerStatus
 from controller import characters
 from flask import request, jsonify
 from request import requestutils
+from source import playerssource
+
+
+@app.route('/get_active_players')
+def get_active_players():
+    return playerssource.get_players_by_status(player_status=PlayerStatus.Active.name)
 
 
 @app.route('/add_player_session', methods=['POST'])

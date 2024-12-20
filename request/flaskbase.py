@@ -20,7 +20,7 @@ app.config['SESSION_COOKIE_SAMESITE'] = 'None'
 app.config['SESSION_COOKIE_SECURE'] = True
 oauth = OAuth(app)
 CORS(app, supports_credentials=True, origins=["https://commondnd.com"], allow_headers=["Content-Type", "Authorization"])
-socketio = SocketIO(app, cors_allowed_origins=["https://commondnd.com"], async_mode="gevent")
+socketio = SocketIO(app, cors_allowed_origins=["https://commondnd.com", "http://localhost:8081"], async_mode="gevent")
 
 # Import and thus initialize requests.
 # noinspection PyUnresolvedReferences

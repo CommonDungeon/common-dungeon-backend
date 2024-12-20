@@ -110,6 +110,11 @@ def get_all_players() -> list[Player]:
     return list(map(lambda player_id: map_player_object(player_id, players_data[player_id]), players_data))
 
 
+def get_players_by_status(player_status: PlayerStatus) -> list[Player]:
+    players_data = playerssource.get_players_by_status(player_status.name)
+    return list(map(lambda player_id: map_player_object(player_id, players_data[player_id]), players_data))
+
+
 def delete_player(player_id):
     playerssource.delete_player(player_id)
 

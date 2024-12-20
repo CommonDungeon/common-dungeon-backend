@@ -1,4 +1,5 @@
 from firebase_admin import db
+from source.sourcefields import *
 
 
 global players_ref
@@ -25,6 +26,10 @@ def get_players(player_ids: list) -> dict:
         if player_id in player_ids:
             player_list[player_id] = all_players[player_id]
     return player_list
+
+
+def get_players_by_status(player_status: str) -> dict:
+    return players_ref.order_by_child(PLAYER_FIELD_PLAYER_STATUS).equal_to(player_status).get()
 
 
 def get_all_players() -> dict:
