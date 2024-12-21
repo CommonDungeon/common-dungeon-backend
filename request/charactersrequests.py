@@ -8,7 +8,7 @@ from model.playerstatus import player_status_from_name, PlayerStatus
 from controller import characters
 from flask import request, jsonify
 from request import requestutils
-from source import playerssource
+from source import playerssource, logssource
 from typing import Optional
 from model.session import Session
 from controller import authorization
@@ -45,7 +45,14 @@ def add_player_session():
                 is_dm=player_data['is_dm']
             )
         if characters.add_session(player_id_to_data):
-            return jsonify({'message': 'Session added.'}), 200
+            log_data = logssource.log_add_session(player_id_to_data)
+            print(f'Session added: {log_data}')
+            return jsonify(
+                {
+                    'message': 'Session added.',
+                    'log_data': log_data
+                }
+            ), 200
         else:
             return jsonify({'message': 'Could not add session.'}), 418
 
