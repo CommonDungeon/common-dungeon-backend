@@ -8,7 +8,7 @@ def init_sources():
     load_dotenv()
     project_url = str(os.getenv('FIREBASE_PROJECT'))
     firebase.init_firebase(project_url)
-    is_test = False
+    is_test = True
     magicshopsource.init_shop_source(is_test)
     playerssource.init_players_source(is_test)
     authorizationsource.init_authorization_source(is_test)

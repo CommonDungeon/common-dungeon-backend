@@ -12,6 +12,7 @@ from source import playerssource, logssource
 from typing import Optional
 from model.session import Session
 from controller import authorization
+from request.flaskbase import socketio
 
 
 @app.route('/get_active_players')
@@ -37,15 +38,20 @@ def add_player_session():
     def add_player_session_action():
         request_json = request.json
         player_id_to_data = dict()
+        player_ids = list()
         for player_data in request_json:
-            player_id_to_data[player_data['player_id']] = AddSessionData(
-                player_id=player_data['player_id'],
+            player_id = player_data['player_id']
+            class_name = player_data['class_name']
+            player_ids.append(player_id)
+            player_id_to_data[player_id] = AddSessionData(
+                player_id=player_id,
                 character_name=player_data['character_name'],
-                class_name=player_data['class_name'],
+                class_name=None if len(class_name) <= 0 else class_name,
                 is_dm=player_data['is_dm']
             )
         if characters.add_session(player_id_to_data):
             log_data = logssource.log_add_session(player_id_to_data)
+            socketio.emit('refresh_player_messages', {'player_ids': player_ids})
             print(f'Session added: {log_data}')
             return jsonify(
                 {
