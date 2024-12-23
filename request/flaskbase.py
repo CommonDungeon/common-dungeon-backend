@@ -21,7 +21,8 @@ app.config['SESSION_COOKIE_SECURE'] = True
 oauth = OAuth(app)
 CORS(app, supports_credentials=True, origins=["https://commondnd.com", "http://localhost:3000"], allow_headers=[
     "Content-Type", "Authorization"])
-socketio = SocketIO(app, cors_allowed_origins=["https://commondnd.com", "http://localhost:8081"], async_mode="gevent")
+socketio = SocketIO(app, cors_allowed_origins=[
+    "https://commondnd.com", "http://localhost:8081", "https://common-dnd-backend.fly.dev"], async_mode="gevent")
 
 # Import and thus initialize requests.
 # noinspection PyUnresolvedReferences
