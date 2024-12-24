@@ -41,7 +41,7 @@ def add_player_session():
         player_ids = list()
         for player_data in request_json:
             player_id = player_data['player_id']
-            class_name = player_data['class_name']
+            class_name = '' if 'class_name' not in player_data else player_data['class_name']
             player_ids.append(player_id)
             player_id_to_data[player_id] = AddSessionData(
                 player_id=player_id,
