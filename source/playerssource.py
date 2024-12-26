@@ -1,5 +1,6 @@
 from firebase_admin import db
 from source.sourcefields import *
+from typing import Optional
 
 
 global players_ref
@@ -14,9 +15,12 @@ def init_players_source(is_test: bool):
     players_ref = db.reference(players_path)
 
 
-def get_player(player_id) -> dict:
+def get_player(player_id) -> Optional[dict]:
     string_id = str(player_id)
-    return players_ref.order_by_key().equal_to(string_id).get()[string_id]
+    player_data = players_ref.order_by_key().equal_to(string_id).get()
+    if player_data:
+        return player_data[string_id]
+    return None
 
 
 def get_players(player_ids: list) -> dict:

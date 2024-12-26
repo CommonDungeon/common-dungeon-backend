@@ -585,6 +585,11 @@ def is_admin(player_id) -> bool:
     return charactersprovider.get_player(player_id).player_role == PlayerRole.Admin
 
 
+def is_at_least_regular(player_id) -> bool:
+    player_role = charactersprovider.get_player(player_id).player_role
+    return player_role == PlayerRole.Regular or player_role == PlayerRole.Admin
+
+
 def change_role(player_id, new_player_role: PlayerRole) -> bool:
     player = charactersprovider.get_player(player_id)
     player.player_role = new_player_role

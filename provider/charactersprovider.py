@@ -10,6 +10,7 @@ from model.playerstatus import PlayerStatus, player_status_from_name
 from source.sourcefields import *
 from source import playerssource
 from util import utils, charactersutils
+from typing import Optional
 
 
 def add_or_update_player(player: Player):
@@ -95,9 +96,12 @@ def add_or_update_players(players: list[Player]):
     playerssource.update_in_players(player_data)
 
 
-def get_player(player_id) -> Player:
+def get_player(player_id) -> Optional[Player]:
     player_data = playerssource.get_player(player_id)
-    return map_player_object(player_id, player_data)
+    if player_data:
+        return map_player_object(player_id, player_data)
+    else:
+        return None
 
 
 def get_players(player_ids: list) -> list[Player]:

@@ -17,7 +17,10 @@ from request.flaskbase import socketio
 
 @app.route('/get_active_players')
 def get_active_players():
-    return playerssource.get_players_by_status(player_status=PlayerStatus.Active.name)
+    def get_active_players_action():
+        return playerssource.get_players_by_status(player_status=PlayerStatus.Active.name)
+
+    return requestutils.execute_regular_request(get_active_players_action)
 
 
 @app.route('/get_own_player_data')

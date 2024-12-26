@@ -17,7 +17,7 @@ def extract_token() -> Optional[str]:
 
 
 def check_token(token) -> bool:
-    return check_discord_token(token) or check_bot_secret(token)
+    return check_bot_secret(token) or check_discord_token(token)
 
 
 def check_bot_secret(bot_secret) -> bool:
@@ -45,6 +45,14 @@ def check_discord_token(token):
 def execute_admin_request(action):
     token = extract_token()
     if token and check_token(token) and authorization.is_admin(token):
+        return action()
+    else:
+        return jsonify({'message': 'Unauthorized request.'}), 401
+
+
+def execute_regular_request(action):
+    token = extract_token()
+    if token and check_token(token) and authorization.is_at_least_regular(token):
         return action()
     else:
         return jsonify({'message': 'Unauthorized request.'}), 401
