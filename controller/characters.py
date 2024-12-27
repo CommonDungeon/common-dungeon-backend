@@ -298,7 +298,7 @@ def get_character_row_string(character: Character, detailed: bool) -> str:
 
 def remove_session(player_id_to_data: dict[str, AddSessionData]) -> bool:
     player_ids = list(player_id_to_data.keys())
-    players: list[Player] = charactersprovider.get_players(player_ids)
+    players: list[Player] = charactersprovider.get_players(player_ids, include_inventory=False)
     if len(players) != len(player_ids):
         raise Exception("Invalid player data provided.")
     for player in players:
@@ -368,7 +368,7 @@ def remove_session(player_id_to_data: dict[str, AddSessionData]) -> bool:
 
 def add_session(player_id_to_data: dict[str, AddSessionData]) -> bool:
     player_ids = list(player_id_to_data.keys())
-    players: list[Player] = charactersprovider.get_players(player_ids)
+    players: list[Player] = charactersprovider.get_players(player_ids, include_inventory=False)
     if len(players) != len(player_ids):
         raise Exception("Invalid player data provided.")
     dungeon_master = None

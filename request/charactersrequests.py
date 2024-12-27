@@ -18,7 +18,13 @@ from request.flaskbase import socketio
 @app.route('/get_active_players')
 def get_active_players():
     def get_active_players_action():
-        return playerssource.get_players_by_status(player_status=PlayerStatus.Active.name)
+        include_inventory = request.args.get('include_inventory', 'false') == 'true'
+        include_characters = request.args.get('include_characters', 'false') == 'true'
+        return playerssource.get_players_by_status(
+            player_status=PlayerStatus.Active.name,
+            include_inventory=include_inventory,
+            include_characters=include_characters
+        )
 
     return requestutils.execute_regular_request(get_active_players_action)
 
@@ -30,7 +36,15 @@ def get_own_player_data():
     if token and requestutils.check_token(token):
         session: Optional[Session] = authorization.get_session(token)
         if session:
-            return jsonify(playerssource.get_player(session.player_session_data.player_id)), 200
+            include_inventory = request.args.get('include_inventory', 'false') == 'true'
+            include_characters = request.args.get('include_characters', 'false') == 'true'
+            return jsonify(
+                playerssource.get_player(
+                    session.player_session_data.player_id,
+                    include_inventory=include_inventory,
+                    include_characters=include_characters
+                )
+            ), 200
         else:
             return jsonify({'message': 'Session not found.'}), 401
     return jsonify({'message': 'Invalid token.'}), 401
