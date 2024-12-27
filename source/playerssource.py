@@ -122,17 +122,17 @@ def get_player_characters(player_id):
         return None
 
 
-def update_in_players(player_data):
-    player_id = str(list(player_data)[0])
-    player_object = player_data[player_id]
-    if PLAYER_FIELD_INVENTORY in player_object:
-        update_in_player_inventories({player_id: player_object[PLAYER_FIELD_INVENTORY]})
-        player_object.pop(PLAYER_FIELD_INVENTORY)
-    if PLAYER_FIELD_CHARACTERS in player_object:
-        update_in_player_characters({player_id: player_object[PLAYER_FIELD_CHARACTERS]})
-        player_object.pop(PLAYER_FIELD_CHARACTERS)
-    player_data[player_id] = player_object
-    players_ref.update(player_data)
+def update_in_players(players_data):
+    for player_id in players_data:
+        player_object = players_data[player_id]
+        if PLAYER_FIELD_INVENTORY in player_object:
+            update_in_player_inventories({player_id: player_object[PLAYER_FIELD_INVENTORY]})
+            player_object.pop(PLAYER_FIELD_INVENTORY)
+        if PLAYER_FIELD_CHARACTERS in player_object:
+            update_in_player_characters({player_id: player_object[PLAYER_FIELD_CHARACTERS]})
+            player_object.pop(PLAYER_FIELD_CHARACTERS)
+        players_data[player_id] = player_object
+        players_ref.update(players_data)
 
 
 def update_in_player_inventories(inventory_data):
