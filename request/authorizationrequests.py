@@ -58,6 +58,13 @@ def get_user():
     return redirect(web_endpoint)
 
 
+@app.route('/is_admin')
+def is_admin_check():
+    def is_admin_action():
+        return jsonify({'is_admin': True}), 200
+    return requestutils.execute_admin_request(is_admin_action)
+
+
 @app.route('/logout')
 def logout():
     token = requestutils.extract_token()
