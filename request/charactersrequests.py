@@ -68,7 +68,10 @@ def add_player_session():
                 is_dm=player_data['is_dm']
             )
         if characters.add_session(player_id_to_data):
-            log_data = logssource.log_add_session(player_id_to_data)
+            token = requestutils.extract_token()
+            session: Optional[Session] = authorization.get_session(token)
+            moderator_name = 'unknown' if session is None else session.player_session_data.username
+            log_data = logssource.log_add_session(moderator_name, player_id_to_data)
             socketio.emit('refresh_player_messages', {'player_ids': player_ids})
             print(f'Session added: {log_data}')
             return jsonify(

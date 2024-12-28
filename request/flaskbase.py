@@ -27,7 +27,7 @@ socketio = SocketIO(app, cors_allowed_origins=[
 # Import and thus initialize requests.
 # noinspection PyUnresolvedReferences
 from request import home, magicshoprequests, authorizationrequests, charactersrequests, testbotcommunicationrequest,\
-    channelsrequests
+    channelsrequests, logsrequests
 
 
 def init_flask():

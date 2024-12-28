@@ -14,9 +14,14 @@ def init_logs_source(is_test: bool):
     logs_ref = db.reference(logs_path)
 
 
-def log_add_session(player_id_to_data: dict[str, AddSessionData]) -> dict:
+def get_all_session_logs():
+    return db.reference(f'{logs_path}/add_session').get()
+
+
+def log_add_session(moderator_name, player_id_to_data: dict[str, AddSessionData]) -> dict:
     add_session_ref = db.reference(f'{logs_path}/add_session')
     log_dict = dict()
+    log_dict['moderator_name'] = moderator_name
     for player_id in player_id_to_data:
         data = player_id_to_data[player_id]
         log_dict[player_id] = {
