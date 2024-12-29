@@ -50,6 +50,14 @@ def execute_admin_request(action):
         return jsonify({'message': 'Unauthorized request.'}), 401
 
 
+def execute_moderator_request(action):
+    token = extract_token()
+    if token and check_token(token) and authorization.is_at_least_moderator(token):
+        return action()
+    else:
+        return jsonify({'message': 'Unauthorized request.'}), 401
+
+
 def execute_regular_request(action):
     token = extract_token()
     if token and check_token(token) and authorization.is_at_least_regular(token):

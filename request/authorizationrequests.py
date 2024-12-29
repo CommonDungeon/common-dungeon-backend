@@ -65,6 +65,13 @@ def is_admin_check():
     return requestutils.execute_admin_request(is_admin_action)
 
 
+@app.route('/is_at_least_moderator')
+def is_at_least_moderator():
+    def is_at_least_moderator_action():
+        return jsonify({'is_at_least_moderator': True}), 200
+    return requestutils.execute_moderator_request(is_at_least_moderator_action)
+
+
 @app.route('/logout')
 def logout():
     token = requestutils.extract_token()

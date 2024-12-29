@@ -83,7 +83,7 @@ def add_player_session():
         else:
             return jsonify({'message': 'Could not add session.'}), 418
 
-    return requestutils.execute_admin_request(add_player_session_action)
+    return requestutils.execute_moderator_request(add_player_session_action)
 
 
 @app.route('/remove_player_session', methods=['POST'])

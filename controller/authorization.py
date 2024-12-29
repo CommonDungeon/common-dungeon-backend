@@ -13,6 +13,11 @@ def is_admin(token) -> bool:
         token, lambda session: characters.is_admin(session.player_session_data.player_id))
 
 
+def is_at_least_moderator(token) -> bool:
+    return check_common_authority(
+        token, lambda session: characters.is_at_least_moderator(session.player_session_data.player_id))
+
+
 def is_at_least_regular(token) -> bool:
     return check_common_authority(
         token, lambda session: characters.is_at_least_regular(session.player_session_data.player_id))
