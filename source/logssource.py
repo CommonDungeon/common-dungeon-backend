@@ -1,5 +1,6 @@
 from firebase_admin import db
 from model.addsessiondata import AddSessionData
+from model.tokenconversionresult import TokenConversionResult
 from datetime import datetime
 
 global logs_ref
@@ -35,3 +36,16 @@ def log_add_session(moderator_name, player_id_to_data: dict[str, AddSessionData]
         timestamp_key: log_dict
     })
     return log_dict
+
+
+def log_token_conversion(player_id, conversion_result: TokenConversionResult):
+    timestamp_key = str(int(datetime.now().timestamp()))
+    token_conversions_ref = db.reference(f'{logs_path}/token_conversions/{player_id}')
+    token_conversions_ref.update({
+        timestamp_key: {
+            'subtracted': conversion_result.subtracted,
+            'from_rarity': conversion_result.from_rarity.name,
+            'added': conversion_result.added,
+            'to_rarity': conversion_result.to_rarity.name
+        }
+    })

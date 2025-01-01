@@ -38,13 +38,14 @@ def get_own_player_data():
         if session:
             include_inventory = request.args.get('include_inventory', 'false') == 'true'
             include_characters = request.args.get('include_characters', 'false') == 'true'
-            return jsonify(
-                playerssource.get_player(
-                    session.player_session_data.player_id,
+            player_id = session.player_session_data.player_id
+            player_data = playerssource.get_player(
+                    player_id,
                     include_inventory=include_inventory,
                     include_characters=include_characters
                 )
-            ), 200
+            player_data['player_id'] = player_id
+            return jsonify(player_data), 200
         else:
             return jsonify({'message': 'Session not found.'}), 401
     return jsonify({'message': 'Invalid token.'}), 401

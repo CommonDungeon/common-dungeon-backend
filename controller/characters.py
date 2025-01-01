@@ -13,8 +13,10 @@ from model.reserveditemmessage import ReservedItemMessage
 from model.rarity import rarity_strings_to_rarity
 from model.playerstatus import PlayerStatus
 from model.playerrole import PlayerRole
+from model.tokenrarity import TokenRarity
+from model.tokenconversionresult import TokenConversionResult
 from typing import Optional
-from util import charactersutils
+from util import charactersutils, tokenutils
 
 
 def update_character_status(player_id, character_name: str, status: str) -> bool:
@@ -611,3 +613,53 @@ def change_status(player_id, new_player_status: PlayerStatus) -> bool:
     player.player_status = new_player_status
     charactersprovider.add_or_update_player(player)
     return True
+
+
+def do_token_conversion(
+        player_id,
+        value: int,
+        from_rarity: TokenRarity,
+        to_rarity: TokenRarity
+) -> Optional[TokenConversionResult]:
+    conversion_result: Optional[TokenConversionResult] = tokenutils.calculate_token_conversion(
+        value=value,
+        from_rarity=from_rarity,
+        to_rarity=to_rarity
+    )
+    if conversion_result:
+        player = charactersprovider.get_player(player_id)
+        if from_rarity == TokenRarity.Common:
+            player.common_tokens -= conversion_result.subtracted
+            if player.common_tokens < 0:
+                return None
+        elif from_rarity == TokenRarity.Uncommon:
+            player.uncommon_tokens -= conversion_result.subtracted
+            if player.uncommon_tokens < 0:
+                return None
+        elif from_rarity == TokenRarity.Rare:
+            player.rare_tokens -= conversion_result.subtracted
+            if player.rare_tokens < 0:
+                return None
+        elif from_rarity == TokenRarity.VeryRare:
+            player.very_rare_tokens -= conversion_result.subtracted
+            if player.very_rare_tokens < 0:
+                return None
+        elif from_rarity == TokenRarity.Legendary:
+            player.legendary_tokens -= conversion_result.subtracted
+            if player.legendary_tokens < 0:
+                return None
+
+        if to_rarity == TokenRarity.Common:
+            player.common_tokens += conversion_result.added
+        elif to_rarity == TokenRarity.Uncommon:
+            player.uncommon_tokens += conversion_result.added
+        elif to_rarity == TokenRarity.Rare:
+            player.rare_tokens += conversion_result.added
+        elif to_rarity == TokenRarity.VeryRare:
+            player.very_rare_tokens += conversion_result.added
+        elif to_rarity == TokenRarity.Legendary:
+            player.legendary_tokens += conversion_result.added
+
+        charactersprovider.add_or_update_player(player)
+
+    return conversion_result
