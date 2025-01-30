@@ -1,0 +1,51 @@
+from firebase_admin import db
+from model.addsessiondata import AddSessionData
+from model.tokenconversionresult import TokenConversionResult
+from datetime import datetime
+
+global logs_ref
+global logs_path
+
+
+def init_logs_source(is_test: bool):
+    prefix = "/test" if is_test else ""
+    global logs_path
+    logs_path = f"{prefix}/logs"
+    global logs_ref
+    logs_ref = db.reference(logs_path)
+
+
+def get_all_session_logs():
+    return db.reference(f'{logs_path}/add_session').get()
+
+
+def log_add_session(moderator_name, player_id_to_data: dict[str, AddSessionData]) -> dict:
+    add_session_ref = db.reference(f'{logs_path}/add_session')
+    log_dict = dict()
+    log_dict['moderator_name'] = moderator_name
+    for player_id in player_id_to_data:
+        data = player_id_to_data[player_id]
+        log_dict[player_id] = {
+            'player_id': data.player_id,
+            'character_name': data.character_name,
+            'class_name': data.class_name,
+            'is_dm': data.is_dm
+        }
+    timestamp_key = str(int(datetime.now().timestamp()))
+    add_session_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict
+
+
+def log_token_conversion(player_id, conversion_result: TokenConversionResult):
+    timestamp_key = str(int(datetime.now().timestamp()))
+    token_conversions_ref = db.reference(f'{logs_path}/token_conversions/{player_id}')
+    token_conversions_ref.update({
+        timestamp_key: {
+            'subtracted': conversion_result.subtracted,
+            'from_rarity': conversion_result.from_rarity.name,
+            'added': conversion_result.added,
+            'to_rarity': conversion_result.to_rarity.name
+        }
+    })

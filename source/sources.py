@@ -1,6 +1,6 @@
 import firebase
 from dotenv import load_dotenv
-from source import magicshopsource, authorizationsource, playerssource
+from source import magicshopsource, authorizationsource, playerssource, channelssource, logssource
 import os
 
 
@@ -8,7 +8,9 @@ def init_sources():
     load_dotenv()
     project_url = str(os.getenv('FIREBASE_PROJECT'))
     firebase.init_firebase(project_url)
-    is_test = False
+    is_test = True
     magicshopsource.init_shop_source(is_test)
     playerssource.init_players_source(is_test)
     authorizationsource.init_authorization_source(is_test)
+    channelssource.init_channels_source(is_test)
+    logssource.init_logs_source(is_test)

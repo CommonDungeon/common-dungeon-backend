@@ -6,6 +6,7 @@ from controller import authorization
 from request import requestutils
 from typing import Optional
 from model.session import Session
+from provider import charactersprovider
 
 load_dotenv()
 
@@ -24,7 +25,7 @@ discord = oauth.register(
 
 @app.route('/login')
 def login():
-    redirect_uri = os.getenv("DISCORD_REDIRECT_URI")
+    redirect_uri = os.getenv("DEV_DISCORD_REDIRECT_URI")
     return discord.authorize_redirect(redirect_uri)
 
 
@@ -46,11 +47,29 @@ def get_user():
         if requestutils.check_discord_token(token):
             session: Optional[Session] = authorization.get_session(token)
             if session:
-                user_data = session.to_json_without_token()
-                return jsonify(user_data)
+                if charactersprovider.get_player(session.player_session_data.player_id):
+                    user_data = session.to_json_without_token()
+                    return jsonify(user_data)
+                else:
+                    return jsonify({'message': 'Not a registered player.'}), 412
         else:
             authorization.remove_session(token)
+            return jsonify({'message': 'Token expired.'}), 498
     return redirect(web_endpoint)
+
+
+@app.route('/is_admin')
+def is_admin_check():
+    def is_admin_action():
+        return jsonify({'is_admin': True}), 200
+    return requestutils.execute_admin_request(is_admin_action)
+
+
+@app.route('/is_at_least_moderator')
+def is_at_least_moderator():
+    def is_at_least_moderator_action():
+        return jsonify({'is_at_least_moderator': True}), 200
+    return requestutils.execute_moderator_request(is_at_least_moderator_action)
 
 
 @app.route('/logout')

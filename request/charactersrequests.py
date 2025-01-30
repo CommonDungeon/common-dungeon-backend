@@ -1,15 +1,95 @@
 from request.flaskbase import app
+from flask_cors import cross_origin
 from model.addsessiondata import AddSessionData
+from model.addplayerdata import AddPlayerData
+from model.addcharacterdata import AddCharacterData, AddCharacterDataClass
+from model.playerrole import player_role_from_name
+from model.playerstatus import player_status_from_name, PlayerStatus
 from controller import characters
 from flask import request, jsonify
 from request import requestutils
+from source import playerssource, logssource
+from typing import Optional
+from model.session import Session
 from controller import authorization
+from request.flaskbase import socketio
+
+
+@app.route('/get_active_players')
+def get_active_players():
+    def get_active_players_action():
+        include_inventory = request.args.get('include_inventory', 'false') == 'true'
+        include_characters = request.args.get('include_characters', 'false') == 'true'
+        return playerssource.get_players_by_status(
+            player_status=PlayerStatus.Active.name,
+            include_inventory=include_inventory,
+            include_characters=include_characters
+        )
+
+    return requestutils.execute_regular_request(get_active_players_action)
+
+
+@app.route('/get_own_player_data')
+@cross_origin(supports_credentials=True, origins=["http://localhost:3000", "https://commondnd.com"])
+def get_own_player_data():
+    token = requestutils.extract_token()
+    if token and requestutils.check_token(token):
+        session: Optional[Session] = authorization.get_session(token)
+        if session:
+            include_inventory = request.args.get('include_inventory', 'false') == 'true'
+            include_characters = request.args.get('include_characters', 'false') == 'true'
+            player_id = session.player_session_data.player_id
+            player_data = playerssource.get_player(
+                    player_id,
+                    include_inventory=include_inventory,
+                    include_characters=include_characters
+                )
+            player_data['player_id'] = player_id
+            return jsonify(player_data), 200
+        else:
+            return jsonify({'message': 'Session not found.'}), 401
+    return jsonify({'message': 'Invalid token.'}), 401
 
 
 @app.route('/add_player_session', methods=['POST'])
 def add_player_session():
-    token = requestutils.extract_token()
-    if token and requestutils.check_token(token) and authorization.is_admin(token):
+    def add_player_session_action():
+        request_json = request.json
+        player_id_to_data = dict()
+        player_ids = list()
+        for player_data in request_json:
+            player_id = player_data['player_id']
+            class_name = '' if 'class_name' not in player_data or player_data['class_name'] is None else player_data[
+                'class_name']
+            player_ids.append(player_id)
+            player_id_to_data[player_id] = AddSessionData(
+                player_id=player_id,
+                character_name=player_data['character_name'],
+                class_name=None if len(class_name) <= 0 else class_name,
+                is_dm=player_data['is_dm']
+            )
+        if characters.add_session(player_id_to_data):
+            token = requestutils.extract_token()
+            session: Optional[Session] = authorization.get_session(token)
+            moderator_name = 'unknown' if session is None else session.player_session_data.username
+            log_data = logssource.log_add_session(moderator_name, player_id_to_data)
+            socketio.emit('refresh_player_messages', {'player_ids': player_ids})
+            print(f'Session added: {log_data}')
+            return jsonify(
+                {
+                    'message': 'Session added.',
+                    'log_data': log_data
+                }
+            ), 200
+        else:
+            return jsonify({'message': 'Could not add session.'}), 418
+
+    return requestutils.execute_moderator_request(add_player_session_action)
+
+
+@app.route('/remove_player_session', methods=['POST'])
+def remove_player_session():
+    def remove_player_session_action():
         request_json = request.json
         player_id_to_data = dict()
         for player_data in request_json:
@@ -19,9 +99,131 @@ def add_player_session():
                 class_name=player_data['class_name'],
                 is_dm=player_data['is_dm']
             )
-        if characters.add_session(player_id_to_data):
-            return jsonify({'message': 'Session added.'}), 200
+        if characters.remove_session(player_id_to_data):
+            return jsonify({'message': 'Session removed.'}), 200
         else:
-            return jsonify({'message': 'Could not add session.'}), 418
-    else:
-        return jsonify({'message': 'Unauthorized request.'}), 401
+            return jsonify({'message': 'Could not remove session.'}), 418
+
+    return requestutils.execute_admin_request(remove_player_session_action)
+
+
+@app.route('/add_player', methods=['POST'])
+def add_player():
+    def add_player_action():
+        request_json = request.json
+        add_player_data = AddPlayerData(
+            player_id=request_json['player_id'],
+            player_name=request_json['player_name'],
+            character_name=request_json['character_name'],
+            class_name=request_json['class_name']
+        )
+        if characters.add_player(add_player_data):
+            return jsonify({'message': 'Player added.'}), 200
+        else:
+            return jsonify({'message': 'Player was not added.'}), 418
+
+    return requestutils.execute_admin_request(add_player_action)
+
+
+@app.route('/add_character', methods=['POST'])
+def add_character():
+    def add_character_action():
+        request_json = request.json
+        add_character_data = AddCharacterData(
+            player_id=request_json['player_id'],
+            character_name=request_json['character_name'],
+            character_level=request_json['character_level'],
+            classes_data=list(
+                map(
+                    lambda class_data_json: AddCharacterDataClass(
+                        class_name=class_data_json['class_name'],
+                        class_level=class_data_json['class_level']
+                    ),
+                    request_json['classes_data']
+                )
+            )
+        )
+        if characters.add_character(add_character_data):
+            return jsonify({'message': 'Character added.'}), 200
+        else:
+            return jsonify({'message': 'Character was not added.'}), 418
+
+    return requestutils.execute_admin_request(add_character_action)
+
+
+@app.route('/delete_character', methods=['POST'])
+def delete_character():
+    def delete_character_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        character_name = request_json['character_name']
+        if characters.delete_character(player_id, character_name):
+            return jsonify({'message': 'Character deleted.'}), 200
+        else:
+            return jsonify({'message': 'Character was not deleted.'}), 418
+
+    return requestutils.execute_admin_request(delete_character_action)
+
+
+@app.route('/change_character_name', methods=['POST'])
+def change_character_name():
+    def change_character_name_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        old_character_name = request_json['old_character_name']
+        new_character_name = request_json['new_character_name']
+        if characters.change_character_name(player_id, old_character_name, new_character_name):
+            return jsonify({'message': 'Character name changed.'}), 200
+        else:
+            return jsonify({'message': 'Character name was not changed.'}), 418
+
+    return requestutils.execute_admin_request(change_character_name_action)
+
+
+@app.route('/swap_character_class_levels', methods=['POST'])
+def swap_character_class_levels():
+    def swap_character_class_levels_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        character_name = request_json['character_name']
+        class_to_remove_from = request_json['class_to_remove_from']
+        class_to_add_to = request_json['class_to_add_to']
+        if characters.swap_class_levels(
+            player_id=player_id,
+            character_name=character_name,
+            class_to_remove_from=class_to_remove_from,
+            class_to_add_to=class_to_add_to
+        ):
+            return jsonify({'message': 'Character class levels swapped.'}), 200
+        else:
+            return jsonify({'message': 'Character class levels were not swapped.'}), 418
+
+    return requestutils.execute_admin_request(swap_character_class_levels_action)
+
+
+@app.route('/change_player_role', methods=['POST'])
+def change_player_role():
+    def change_player_role_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        new_player_role = player_role_from_name(request_json['player_role'])
+        if new_player_role and characters.change_role(player_id, new_player_role):
+            return jsonify({'message': 'Player role was changed.'}), 200
+        else:
+            return jsonify({'message': 'Player role was not changed.'}), 418
+
+    return requestutils.execute_admin_request(change_player_role_action)
+
+
+@app.route('/change_player_status', methods=['POST'])
+def change_player_status():
+    def change_player_status_action():
+        request_json = request.json
+        player_id = request_json['player_id']
+        new_player_status = player_status_from_name(request_json['player_status'])
+        if new_player_status and characters.change_status(player_id, new_player_status):
+            return jsonify({'message': 'Player status was changed.'}), 200
+        else:
+            return jsonify({'message': 'Player status was not changed.'}), 418
+
+    return requestutils.execute_admin_request(change_player_status_action)
