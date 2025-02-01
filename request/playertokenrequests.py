@@ -10,7 +10,7 @@ from source import logssource
 
 @app.route('/calculate_token_conversion', methods=['GET'])
 def calculate_token_conversion():
-    def calculate_token_conversion_action():
+    def calculate_token_conversion_action(token):
         request_args = request.args
         from_rarity: Optional[TokenRarity] = token_rarity_from_name(request_args.get('from_rarity'))
         to_rarity: Optional[TokenRarity] = token_rarity_from_name(request_args.get('to_rarity'))
@@ -38,7 +38,7 @@ def calculate_token_conversion():
 
 @app.route('/do_token_conversion', methods=['POST'])
 def do_token_conversion():
-    def do_token_conversion_action():
+    def do_token_conversion_action(token):
         request_json = request.json
         player_id = request_json['player_id']
         from_rarity: Optional[TokenRarity] = token_rarity_from_name(request_json['from_rarity'])

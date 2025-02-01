@@ -61,6 +61,6 @@ def execute_moderator_request(action):
 def execute_regular_request(action):
     token = extract_token()
     if token and check_token(token) and authorization.is_at_least_regular(token):
-        return action()
+        return action(token)
     else:
         return jsonify({'message': 'Unauthorized request.'}), 401

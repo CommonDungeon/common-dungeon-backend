@@ -17,7 +17,7 @@ from request.flaskbase import socketio
 
 @app.route('/get_active_players')
 def get_active_players():
-    def get_active_players_action():
+    def get_active_players_action(token):
         include_inventory = request.args.get('include_inventory', 'false') == 'true'
         include_characters = request.args.get('include_characters', 'false') == 'true'
         return playerssource.get_players_by_status(

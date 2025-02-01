@@ -6,7 +6,7 @@ from flask import request, jsonify
 
 @app.route('/magic_shop_items', methods=['GET'])
 def get_magic_shop_items():
-    def get_magic_shop_items_action():
+    def get_magic_shop_items_action(token):
         return jsonify(magicshopsource.get_magic_shop_items())
 
     return requestutils.execute_regular_request(get_magic_shop_items_action)
