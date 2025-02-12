@@ -4,6 +4,7 @@ import os
 from dotenv import load_dotenv
 from controller import characters
 from model.session import Session
+from request import requestutils
 
 load_dotenv()
 
@@ -38,6 +39,8 @@ def add_session(session: Session):
 
 
 def get_session(auth_token: str) -> Optional[Session]:
+    if requestutils.check_bot_secret(auth_token):
+        return None
     return authorizationprovider.get_session(auth_token)
 
 

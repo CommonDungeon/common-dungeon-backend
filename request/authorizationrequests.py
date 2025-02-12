@@ -25,6 +25,7 @@ discord = oauth.register(
 
 @app.route('/login')
 def login():
+    # Mark: Test VS Prod environment zone. #
     redirect_uri = os.getenv("DISCORD_REDIRECT_URI")
     return discord.authorize_redirect(redirect_uri)
 
@@ -52,10 +53,12 @@ def get_user():
                     return jsonify(user_data)
                 else:
                     return jsonify({'message': 'Not a registered player.'}), 412
+            else:
+                return jsonify({'message': 'Session not found'}), 401
         else:
             authorization.remove_session(token)
             return jsonify({'message': 'Token expired.'}), 498
-    return redirect(web_endpoint)
+    return jsonify({'message': 'No token found'}), 401
 
 
 @app.route('/is_admin')

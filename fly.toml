@@ -1,4 +1,6 @@
 
+# Mark: Test VS Prod environment zone. #
+
 # TEST configuration:
 #app = 'common-dnd-backend-test'
 #primary_region = 'otp'
