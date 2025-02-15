@@ -4,6 +4,7 @@ import requests
 import os
 from dotenv import load_dotenv
 from controller import authorization
+from model.session import Session
 
 load_dotenv()
 
@@ -64,3 +65,8 @@ def execute_regular_request(action):
         return action(token)
     else:
         return jsonify({'message': 'Unauthorized request.'}), 401
+
+
+def extract_player_id(token):
+    session: Optional[Session] = authorization.get_session(token)
+    return session.player_session_data.player_id if session else request.json['player_id']
