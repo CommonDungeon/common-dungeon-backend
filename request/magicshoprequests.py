@@ -4,12 +4,21 @@ from source import magicshopsource
 from provider import itemsprovider
 from flask import request, jsonify
 from controller import staticshop
+from util import utils
+from source import sourcefields
 
 
 @app.route('/static_shop_items', methods=['GET'])
 def get_static_shop_items():
     def get_static_shop_items_action(token):
-        return jsonify(itemsprovider.get_all_minor_items_data()), 200
+        minor_items_data = itemsprovider.get_all_minor_items_data()
+        for item in minor_items_data:
+            item['price_in_tokens'] = utils.tokens_per_rarity_number(
+                #  TODO: move these to somewhere more appropriate (source/provider)
+                rarity=item[sourcefields.ITEM_FIELD_RARITY],
+                rarity_level=item[sourcefields.ITEM_FIELD_RARITY_LEVEL]
+            )
+        return jsonify(minor_items_data), 200
 
     return requestutils.execute_regular_request(get_static_shop_items_action)
 
