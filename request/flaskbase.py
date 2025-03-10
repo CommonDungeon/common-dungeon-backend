@@ -9,7 +9,7 @@ import os
 prod_web_endpoint = 'https://commondnd.com/'
 dev_web_endpoint = 'http://localhost:3000/'
 # Mark: Test VS Prod environment zone. #
-web_endpoint = prod_web_endpoint
+web_endpoint = dev_web_endpoint
 
 load_dotenv()
 
@@ -35,4 +35,4 @@ from request import home, magicshoprequests, authorizationrequests, charactersre
 
 def init_flask():
     # Mark: Test VS Prod environment zone. #
-    socketio.run(app, host='0.0.0.0', port=8080)
+    socketio.run(app, host='0.0.0.0', port=8081)

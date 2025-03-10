@@ -9,7 +9,7 @@ def init_sources():
     project_url = str(os.getenv('FIREBASE_PROJECT'))
     firebase.init_firebase(project_url)
     # Mark: Test VS Prod environment zone. #
-    is_test = False
+    is_test = True
     magicshopsource.init_shop_source(is_test)
     itemssource.init_items_source(is_test)
     playerssource.init_players_source(is_test)

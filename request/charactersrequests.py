@@ -15,6 +15,68 @@ from controller import authorization
 from request.flaskbase import socketio
 
 
+@app.route('/get_player')
+def get_player():
+    def get_player_action(token):
+        include_inventory = request.args.get('include_inventory', 'false') == 'true'
+        include_characters = request.args.get('include_characters', 'false') == 'true'
+        player_id = request.args.get('player_id', '')
+        if len(player_id) == 0:
+            return jsonify({'message': 'Player ID not provided.'}), 417
+        player_data = playerssource.get_player(
+            player_id=player_id,
+            include_inventory=include_inventory,
+            include_characters=include_characters
+        )
+        if not player_data:
+            return jsonify({'message': f"Player data for ID '{player_id}' was not found."}), 417
+
+        return jsonify(player_data), 200
+
+    return requestutils.execute_regular_request(get_player_action)
+
+
+@app.route('/get_all_players')
+def get_all_players():
+    def get_all_players_action(token):
+        include_inventory = request.args.get('include_inventory', 'false') == 'true'
+        include_characters = request.args.get('include_characters', 'false') == 'true'
+        players_data = playerssource.get_all_players(
+            include_inventory=include_inventory,
+            include_characters=include_characters
+        )
+        return jsonify(players_data), 200
+
+    return requestutils.execute_regular_request(get_all_players_action)
+
+
+@app.route('/update_in_players', methods=['POST'])
+def update_in_players():
+    def update_in_players_action():
+        request_json = request.json
+        players_data = request_json.get("players_data")
+        if not players_data:
+            return jsonify({'message': 'Players data not provided.'}), 417
+
+        playerssource.update_in_players(players_data)
+        return jsonify({'message': 'Players updated successfully.'}), 200
+
+    return requestutils.execute_admin_request(update_in_players_action)
+
+
+@app.route('/delete_player', methods=['POST'])
+def delete_player():
+    def delete_player_action():
+        request_json = request.json
+        player_id = request_json.get('player_id')
+        if not player_id:
+            return jsonify({'message': 'Player ID not provided.'}), 417
+        playerssource.delete_player(player_id)
+        return jsonify({'message': f"Player '{player_id}' deleted successfully."}), 200
+
+    return requestutils.execute_admin_request(delete_player_action)
+
+
 @app.route('/get_active_players')
 def get_active_players():
     def get_active_players_action(token):
