@@ -36,18 +36,21 @@ def buy_static_shop_item():
     return requestutils.execute_regular_request(buy_static_shop_item_action)
 
 
-@app.route('/magic_shop_items', methods=['GET'])
+@app.route('/get_magic_shop_items', methods=['GET'])
 def get_magic_shop_items():
     def get_magic_shop_items_action(token):
-        return jsonify(magicshopsource.get_magic_shop_items())
-
+        items = magicshopsource.get_magic_shop_items()
+        return jsonify(items), 200
     return requestutils.execute_regular_request(get_magic_shop_items_action)
 
 
-@app.route('/set_items_in_magic_shop', methods=['POST'])
-def set_magic_shot_items():
-    def set_magic_shot_items_action():
-        magicshopsource.set_in_magic_shop(request.json)
-        return "Items added."
-
-    return requestutils.execute_admin_request(set_magic_shot_items_action)
+@app.route('/set_in_magic_shop', methods=['POST'])
+def set_in_magic_shop():
+    def set_in_magic_shop_action():
+        request_json = request.json
+        items = request_json.get('items')
+        if items is None:
+            return jsonify({'message': 'Items not provided.'}), 417
+        magicshopsource.set_in_magic_shop(items)
+        return jsonify({'message': 'Magic shop items updated.'}), 200
+    return requestutils.execute_admin_request(set_in_magic_shop_action)
