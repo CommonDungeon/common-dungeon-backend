@@ -14,7 +14,7 @@ def get_permitted_roles():
             permitted_roles_data = rolepermissionssourse.get_permitted_roles(action_name)
             return jsonify(permitted_roles_data), 200
         except KeyError:
-            return jsonify({'message': f"No post found for id {action_name}."}), 404
+            return jsonify({'message': f"No post found for action name {action_name}."}), 404
     return requestutils.execute_regular_request(get_permitted_roles_action)
 
 
