@@ -1,7 +1,7 @@
 import firebase
 from dotenv import load_dotenv
 from source import magicshopsource, authorizationsource, playerssource, channelssource, logssource, itemssource, \
-    consolesource, postssource
+    consolesource, postssource, rolepermissionssourse
 import os
 
 
@@ -19,3 +19,4 @@ def init_sources():
     authorizationsource.init_authorization_source(is_test)
     channelssource.init_channels_source(is_test)
     logssource.init_logs_source(is_test)
+    rolepermissionssourse.init_role_permissions_source(is_test)
