@@ -26,7 +26,7 @@ discord = oauth.register(
 @app.route('/login')
 def login():
     # Mark: Test VS Prod environment zone. #
-    redirect_uri = os.getenv("DISCORD_REDIRECT_URI")
+    redirect_uri = os.getenv("DEV_DISCORD_REDIRECT_URI")
     return discord.authorize_redirect(redirect_uri)
 
 

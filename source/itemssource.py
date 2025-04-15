@@ -183,7 +183,7 @@ prohibited_items_by_name = [
 ]
 
 partial_names_of_items_to_be_made_minor = [
-    'Devastation Orb of', 'Mind Crystal'
+    'Devastation Orb of', 'Mind Crystal', "Orc Stone"
 ]
 
 banned_items = [
@@ -227,6 +227,7 @@ consumable_items = [
     "Oil of Etherealness",
     "Oil of Sharpness",
     "Oil of Slipperiness",
+    "Orc Stone"
     "Perfume of Bewitching",
     "Philter of Love",
     "Pot of Awakening",
