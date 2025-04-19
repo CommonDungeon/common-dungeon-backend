@@ -24,23 +24,3 @@ def get_ab_year(real_date: datetime) -> int:
     base_ab_year = 1082
     time_multiplier = 2
     return (real_date.year - base_real_year) * time_multiplier + base_ab_year + (1 if real_date.month > 6 else 0)
-
-
-class AbDatetime:
-
-    def __init__(self, real_date: datetime):
-        self.real_datetime = real_date
-        self.year = get_ab_year(real_date)
-        calculated = calculate_datetime_of_ab_year(real_date)
-        self.month = calculated.month
-        self.day = calculated.day
-        self.hour = calculated.hour
-        self.minute = calculated.minute
-        self.second = calculated.second
-
-    def __str__(self):
-        return f"AbDatetime(year='{self.year}', month='{self.month}', day='{self.day}', hour='{self.hour}')"
-
-
-# just a test - remove when done
-print(AbDatetime(datetime(2019, 6, 30)))
