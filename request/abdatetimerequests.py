@@ -3,6 +3,8 @@ from flask import request, jsonify
 from request import requestutils
 from datetime import datetime
 from model.abdatetime import AbDatetime
+from util.utils import in_range
+from util.abdatetime import is_real_year_in_ab_range
 
 
 @app.route('convert_real_date_to_in_game_date', methods=['GET'])
@@ -16,8 +18,11 @@ def convert_real_date_to_in_game_date():
         minute = request_args.get('minute', -1)
         second = request_args.get('second', -1)
         real_date = datetime(year=year, month=month, day=day, hour=hour, minute=minute, second=second) \
-            if year > 0 and month > 0 and day > 0 and hour > 0 and minute > 0 and second > 0 \
+            if year > 0 and is_real_year_in_ab_range(year) and in_range(month, 1, 12) and in_range(day, 1, 31) and \
+            in_range(hour, 0, 23) and in_range(minute, 0, 59) and in_range(second, 0, 59) \
+            \
             else datetime.now()
+
         ab_date = AbDatetime(real_date=real_date)
         return jsonify(
             {

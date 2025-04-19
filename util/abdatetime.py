@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta
 
+base_real_year = 2020
+base_ab_year = 1082
 
 def calculate_datetime_of_ab_year(real_date) -> datetime:
     start_of_year = datetime(real_date.year, 1, 1)
@@ -20,7 +22,11 @@ def calculate_datetime_of_ab_year(real_date) -> datetime:
 
 
 def get_ab_year(real_date: datetime) -> int:
-    base_real_year = 2020
-    base_ab_year = 1082
+    if not is_real_year_in_ab_range(real_date.year):
+        raise ValueError('Real year is too early for AB year calculation.')
     time_multiplier = 2
     return (real_date.year - base_real_year) * time_multiplier + base_ab_year + (1 if real_date.month > 6 else 0)
+
+
+def is_real_year_in_ab_range(real_year: int) -> bool:
+    return real_year > (base_real_year - base_ab_year)
