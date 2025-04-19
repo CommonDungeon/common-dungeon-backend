@@ -7,16 +7,16 @@ from util.utils import in_range
 from util.abdatetime import is_real_year_in_ab_range
 
 
-@app.route('convert_real_date_to_in_game_date', methods=['GET'])
+@app.route('/convert_real_date_to_in_game_date', methods=['GET'])
 def convert_real_date_to_in_game_date():
     def convert_real_date_to_in_game_date_action(token):
         request_args = request.args
-        year = request_args.get('year', -1)
-        month = request_args.get('month', -1)
-        day = request_args.get('day', -1)
-        hour = request_args.get('hour', -1)
-        minute = request_args.get('minute', -1)
-        second = request_args.get('second', -1)
+        year = int(request_args.get('year', -1))
+        month = int(request_args.get('month', -1))
+        day = int(request_args.get('day', -1))
+        hour = int(request_args.get('hour', -1))
+        minute = int(request_args.get('minute', -1))
+        second = int(request_args.get('second', -1))
         real_date = datetime(year=year, month=month, day=day, hour=hour, minute=minute, second=second) \
             if year > 0 and is_real_year_in_ab_range(year) and in_range(month, 1, 12) and in_range(day, 1, 31) and \
             in_range(hour, 0, 23) and in_range(minute, 0, 59) and in_range(second, 0, 59) \
