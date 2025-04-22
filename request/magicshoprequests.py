@@ -8,6 +8,15 @@ from util import utils
 from source import sourcefields
 
 
+@app.route('/get_magic_shop_last_date')
+def get_magic_shop_last_date():
+    def get_magic_shop_last_date_action():
+        last_date = magicshopsource.get_magic_shop_last_date()
+        return jsonify({'magic_shop_last_date': -1 if not last_date else last_date}), 200
+
+    return requestutils.execute_admin_request(get_magic_shop_last_date_action)
+
+
 @app.route('/static_shop_items', methods=['GET'])
 def get_static_shop_items():
     def get_static_shop_items_action(token):
