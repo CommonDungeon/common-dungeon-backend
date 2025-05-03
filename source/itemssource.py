@@ -282,6 +282,12 @@ consumable_items = [
     "Spell Scroll (8th Level)",
     "Spell Scroll (9th Level)",
 
+    "Spellwrought Tattoo (1st Level)",
+    "Spellwrought Tattoo (2nd Level)",
+    "Spellwrought Tattoo (3rd Level)",
+    "Spellwrought Tattoo (4th Level)",
+    "Spellwrought Tattoo (5th Level)",
+
     "Universal Solvent",
 
     "Tome of Clear Thought",
