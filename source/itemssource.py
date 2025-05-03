@@ -287,6 +287,7 @@ consumable_items = [
     "Spellwrought Tattoo (3rd Level)",
     "Spellwrought Tattoo (4th Level)",
     "Spellwrought Tattoo (5th Level)",
+    "Spellwrought Tattoo (Cantrip)",
 
     "Universal Solvent",
 
