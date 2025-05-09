@@ -32,4 +32,4 @@ def launch_periodic_backup():
             upload_all_data()
         except Exception:
             print('pCloud backup failed.')
-        gevent.sleep(3600)  # every hour
+        gevent.sleep(24 * 60 * 60)  # every 24 hours
