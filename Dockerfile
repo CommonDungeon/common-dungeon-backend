@@ -5,7 +5,7 @@ WORKDIR /app
 COPY . .
 
 RUN python3 -m pip install --upgrade pip
-RUN python3 -m pip install -U python-dotenv firebase_admin gevent gevent-websocket Flask flask-cors flask-socketio authlib requests
+RUN python3 -m pip install -U python-dotenv firebase_admin gevent gevent-websocket Flask flask-cors flask-socketio authlib requests pcloud
 
 EXPOSE 8080
 
