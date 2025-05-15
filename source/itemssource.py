@@ -230,6 +230,7 @@ consumable_items = [
     "Orc Stone"
     "Perfume of Bewitching",
     "Philter of Love",
+    "Pixie Dust"
     "Pot of Awakening",
 
     "Potion of Animal Friendship",
