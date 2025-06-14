@@ -22,9 +22,8 @@ def check_token(token) -> bool:
 
 
 def check_bot_secret(bot_secret) -> bool:
-    discord_bot_secret = os.getenv("DISCORD_BOT_SECRET")
-    test_discord_bot_secret = os.getenv("TEST_DISCORD_BOT_SECRET")
-    return bot_secret == discord_bot_secret or bot_secret == test_discord_bot_secret
+    # Mark: Test VS Prod environment zone. #
+    return bot_secret == os.getenv("TEST_DISCORD_BOT_SECRET")
 
 
 def check_discord_token(token):
