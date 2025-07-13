@@ -77,6 +77,30 @@ def delete_player():
     return requestutils.execute_admin_request(delete_player_action)
 
 
+@app.route('/set_character_max_level', methods=['POST'])
+def set_character_max_level():
+    def set_character_max_level_action(token):
+        request_json = request.json
+        player_id = request_json.get('player_id')
+        character_name = request_json.get('character_name')
+        max_level = request_json.get('max_level')
+        if not player_id or not character_name or not max_level:
+            return jsonify({
+                'message': f"Missing data: player_id='{player_id}', character_name='{character_name}, max_level='{max_level}'"
+            }), 417
+        if characters.set_character_max_level(
+            player_id=player_id,
+            character_name=character_name,
+            max_level=max_level
+        ):
+            return jsonify({
+                'message': f"Successfully set the max level of {character_name} to {max_level}."
+            }), 200
+        return jsonify({'message', f"Could NOT set the max level of {character_name} to {max_level}."}), 417
+
+    return requestutils.execute_regular_request(set_character_max_level_action)
+
+
 @app.route('/get_active_players')
 def get_active_players():
     def get_active_players_action(token):
