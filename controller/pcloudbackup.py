@@ -5,6 +5,8 @@ import os
 from pcloud import PyCloud
 from datetime import datetime
 import gevent
+from source import backupsource
+from datetime import datetime, timedelta
 
 load_dotenv()
 
@@ -29,7 +31,16 @@ def launch_periodic_backup():
     while True:
         # noinspection PyBroadException
         try:
-            upload_all_data()
+            last_backup = backupsource.get_last_backup()
+            last_plus_24_hours = last_backup + timedelta(hours=24) if last_backup else datetime.now()
+            now = datetime.now()
+            if last_plus_24_hours < now:
+                upload_all_data()
+                backupsource.set_last_backup_timestamp_now()
+                gevent.sleep(24 * 60 * 60)  # every 24 hours
+            else:
+                difference = last_plus_24_hours - now
+                gevent.sleep(difference.total_seconds())
         except Exception:
             print('pCloud backup failed.')
-        gevent.sleep(24 * 60 * 60)  # every 24 hours
+            gevent.sleep(24 * 60 * 60)  # every 24 hours

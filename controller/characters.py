@@ -670,5 +670,6 @@ def do_token_conversion(
 def set_character_max_level(player_id, character_name: str, max_level: int):
     player = charactersprovider.get_player(player_id)
     character = find_character_or_throw(player, character_name)
-    character.max_level = max_level
+    character.max_level = int(max_level)
     charactersprovider.add_or_update_player(player)
+    return True
