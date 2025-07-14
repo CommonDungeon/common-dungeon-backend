@@ -289,7 +289,7 @@ def get_character_row_string(character: Character, detailed: bool) -> str:
         if class_index != len(character.classes) - 1:
             character_string += ' - '
         class_index += 1
-    if character.character_level < 20:
+    if character.character_level < character.max_level:
         character_level = character.character_level
         current_sessions = character.sessions_on_this_level
         games_to_next_level = utils.sessions_to_next_level(character_level) - current_sessions
@@ -396,10 +396,10 @@ def add_session(player_id_to_data: dict[str, AddSessionData]) -> bool:
                 player.rare_tokens += get_rare_tokens(character.character_level)
                 player.very_rare_tokens += get_very_rare_tokens(character.character_level)
                 player.legendary_tokens += get_legendary_tokens(character.character_level)
+                character.sessions_on_this_level += 1
                 # level up if needed
-                if character.character_level < 20:
+                if character.character_level < character.max_level:
                     sessions_needed_for_next_level = utils.sessions_to_next_level(character.character_level)
-                    character.sessions_on_this_level += 1
                     should_level_up = character.sessions_on_this_level >= sessions_needed_for_next_level
                     leveled_up = False
                     if should_level_up:
@@ -453,6 +453,7 @@ def add_player(add_player_data: AddPlayerData) -> bool:
             characters=[Character(
                 character_name=add_player_data.character_name,
                 character_level=1,
+                max_level=charactersutils.MAX_LEVEL_CAP,
                 classes=[CharacterClass(
                     class_name=add_player_data.class_name,
                     level=1,
@@ -476,6 +477,7 @@ def add_character(add_character_data: AddCharacterData) -> bool:
     new_character = Character(
         character_name=add_character_data.character_name,
         character_level=add_character_data.character_level,
+        max_level=charactersutils.MAX_LEVEL_CAP,
         classes=list[CharacterClass](),
         last_dm='no one yet',
         sessions_on_this_level=0,
@@ -525,7 +527,7 @@ def swap_class_levels(player_id, character_name, class_to_remove_from, class_to_
                 character_class.level -= 1
                 was_level_removed = True
         elif character_class.class_name == class_to_add_to:
-            if character_class.level >= 20:
+            if character_class.level >= charactersutils.MAX_LEVEL_CAP:
                 raise Exception("Class to add to must be of level lower than 20.")
             else:
                 character_class.level += 1
@@ -663,3 +665,15 @@ def do_token_conversion(
         charactersprovider.add_or_update_player(player)
 
     return conversion_result
+
+
+def set_character_max_level(player_id, character_name: str, max_level: int):
+    player = charactersprovider.get_player(player_id)
+    character = find_character_or_throw(player, character_name)
+    max_level_int = int(max_level)
+    max_level_cap = charactersutils.MAX_LEVEL_CAP
+    if not 0 < max_level_int <= max_level_cap:
+        return False
+    character.max_level = max_level_int
+    charactersprovider.add_or_update_player(player)
+    return True

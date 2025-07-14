@@ -10,6 +10,9 @@ PARAMETER_CLASS = "class"
 PARAMETER_LEVEL = "level"
 
 
+MAX_LEVEL_CAP = 20
+
+
 def character_status_to_visibility(status: str) -> bool:
     return status == CHARACTER_STATUS_ACTIVE
 

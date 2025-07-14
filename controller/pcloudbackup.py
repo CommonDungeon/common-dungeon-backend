@@ -3,8 +3,9 @@ import json
 from dotenv import load_dotenv
 import os
 from pcloud import PyCloud
-from datetime import datetime
 import gevent
+from source import backupsource
+from datetime import datetime, timedelta
 
 load_dotenv()
 
@@ -26,10 +27,25 @@ def upload_all_data():
 
 
 def launch_periodic_backup():
+    print('Starting periodic backup.')
     while True:
         # noinspection PyBroadException
         try:
-            upload_all_data()
+            last_backup = backupsource.get_last_backup()
+            if not last_backup:
+                print('Last backup timestamp not found.')
+            last_plus_24_hours = last_backup + timedelta(hours=24) if last_backup else datetime.now()
+            now = datetime.now()
+            if last_plus_24_hours < now:
+                print('The backup has happened more than 24 hours ago. Launch new backup.')
+                upload_all_data()
+                backupsource.set_last_backup_timestamp_now()
+                gevent.sleep(24 * 60 * 60)  # every 24 hours
+            else:
+                difference = last_plus_24_hours - now
+                remaining_seconds = difference.total_seconds()
+                print(f'Remaining seconds before next backup: {remaining_seconds}.')
+                gevent.sleep(remaining_seconds)
         except Exception:
             print('pCloud backup failed.')
-        gevent.sleep(24 * 60 * 60)  # every 24 hours
+            gevent.sleep(24 * 60 * 60)  # every 24 hours
