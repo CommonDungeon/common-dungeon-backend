@@ -25,6 +25,13 @@ def get_all_minor_items():
     )
 
 
+def get_all_always_available_items():
+    return sorted(
+        items_ref_2.order_by_child(ITEM_FIELD_RARITY_LEVEL).equal_to("minor").get().values(),
+        key=lambda value: value[ITEM_FIELD_NAME]
+    )
+
+
 def get_all_major_items():
     return sorted(
         items_ref_2.order_by_child(ITEM_FIELD_RARITY_LEVEL).equal_to("major").get().values(),
