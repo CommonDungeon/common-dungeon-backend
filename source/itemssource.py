@@ -170,6 +170,11 @@ def replace_text(input_string):
     return re.sub(r'{@\w+ ([^|}]*)[^}]*}', r'\1', input_string)
 
 
+# TODO: use
+def contains_plus(item_string: str) -> bool:
+    return '+' in item_string
+
+
 field_name = 'name'
 field_source = 'source'
 field_req_attune = 'reqAttune'
@@ -317,3 +322,20 @@ init_TYPE_MAJOR = "major"
 
 permitted_rarities = [init_COMMON, init_UNCOMMON, init_RARE, init_VERY_RARE, init_LEGENDARY]
 permitted_rarity_levels = [init_TYPE_MINOR, init_TYPE_MAJOR]
+
+# TODO: use
+def manually_inserted_items() -> list:
+    return [
+        # TODO: add real items
+        create_item("asd"),
+        create_item("dsa")
+    ]
+
+def create_item(
+        name: str
+#         TODO: rest of args
+) -> dict:
+    return {
+        "name": name
+    #     TODO: rest of args
+    }
