@@ -195,6 +195,18 @@ def character_level_to_tier(character_level: int) -> int:
     return -1
 
 
+def rarity_to_tier(rarity: str) -> int:
+    if rarity.casefold() == UNCOMMON:
+        return CHARACTER_TIER_UNCOMMON
+    elif rarity.casefold() == RARE:
+        return CHARACTER_TIER_RARE
+    elif rarity.casefold() == VERY_RARE:
+        return CHARACTER_TIER_VERY_RARE
+    elif rarity.casefold() == LEGENDARY:
+        return CHARACTER_TIER_LEGENDARY
+    return -1
+
+
 def in_range(compared, first, last) -> bool:
     if first >= last:
         raise Exception("The first number in range should be bigger than the last.")

@@ -42,3 +42,5 @@ def rarity_strings_to_rarity(rarity: str, rarity_level: str) -> Rarity:
         return Rarity.LEGENDARY_MINOR
     elif rarity == LEGENDARY.casefold() and rarity_level == TYPE_MAJOR.casefold():
         return Rarity.LEGENDARY_MAJOR
+    else:
+        raise ValueError()
