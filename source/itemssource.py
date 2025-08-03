@@ -25,6 +25,13 @@ def get_all_minor_items():
     )
 
 
+def get_all_always_available_items():
+    return sorted(
+        items_ref_2.order_by_child(ITEM_FIELD_ALWAYS_AVAILABLE).equal_to(True).get().values(),
+        key=lambda value: value[ITEM_FIELD_NAME]
+    )
+
+
 def get_all_major_items():
     return sorted(
         items_ref_2.order_by_child(ITEM_FIELD_RARITY_LEVEL).equal_to("major").get().values(),
@@ -161,6 +168,11 @@ def description_from_entries(entries: list[str, dict]) -> str:
 
 def replace_text(input_string):
     return re.sub(r'{@\w+ ([^|}]*)[^}]*}', r'\1', input_string)
+
+
+# TODO: use
+def contains_plus(item_string: str) -> bool:
+    return '+' in item_string
 
 
 field_name = 'name'
@@ -310,3 +322,20 @@ init_TYPE_MAJOR = "major"
 
 permitted_rarities = [init_COMMON, init_UNCOMMON, init_RARE, init_VERY_RARE, init_LEGENDARY]
 permitted_rarity_levels = [init_TYPE_MINOR, init_TYPE_MAJOR]
+
+# TODO: use
+def manually_inserted_items() -> list:
+    return [
+        # TODO: add real items
+        create_item("asd"),
+        create_item("dsa")
+    ]
+
+def create_item(
+        name: str
+#         TODO: rest of args
+) -> dict:
+    return {
+        "name": name
+    #     TODO: rest of args
+    }
