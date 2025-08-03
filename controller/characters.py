@@ -1,3 +1,4 @@
+import copy
 
 from provider import charactersprovider
 from util.itemutils import *
@@ -409,35 +410,28 @@ def add_session(player_id_to_data: dict[str, AddSessionData]) -> bool:
                     leveled_up = False
                     if should_level_up:
                         old_character_tier = utils.character_level_to_tier(character.character_level)
+                        highest_tier_before_level_up = get_highest_tier(player)
                         character.character_level += 1
                         # assign token bundles if needed
                         new_character_tier = utils.character_level_to_tier(character.character_level)
-                        last_bundle_tier = -1 if not player.last_bundle_rarity else utils.rarity_to_tier(
-                            player.last_bundle_rarity.rarity)
-                        if last_bundle_tier < new_character_tier != old_character_tier:
-                            has_other_characters_in_tier = False
-                            for other_character in player.characters:
-                                if other_character.character_name != character.character_name:
-                                    other_character_tier = utils.character_level_to_tier(
-                                        other_character.character_level)
-                                    if other_character_tier >= new_character_tier:
-                                        has_other_characters_in_tier = True
-                            if not has_other_characters_in_tier:
-                                if new_character_tier == CHARACTER_TIER_RARE:
-                                    rare_major: Rarity = rarity_strings_to_rarity(RARE, TYPE_MAJOR)
-                                    player.rare_tokens += utils.tokens_per_rarity_number(
-                                        rare_major.rarity, rare_major.rarity_level)
-                                    player.last_bundle_rarity = rare_major
-                                elif new_character_tier == CHARACTER_TIER_VERY_RARE:
-                                    very_rare_major: Rarity = rarity_strings_to_rarity(VERY_RARE, TYPE_MAJOR)
-                                    player.very_rare_tokens += utils.tokens_per_rarity_number(
-                                        very_rare_major.rarity, very_rare_major.rarity_level)
-                                    player.last_bundle_rarity = very_rare_major
-                                elif new_character_tier == CHARACTER_TIER_LEGENDARY:
-                                    legendary_minor: Rarity = rarity_strings_to_rarity(LEGENDARY, TYPE_MINOR)
-                                    player.legendary_tokens += utils.tokens_per_rarity_number(
-                                        legendary_minor.rarity, legendary_minor.rarity_level)
-                                    player.last_bundle_rarity = legendary_minor
+                        last_bundle_tier = get_last_bundle_tier(player)
+                        if (last_bundle_tier < new_character_tier != old_character_tier and
+                                highest_tier_before_level_up < new_character_tier):
+                            if new_character_tier == CHARACTER_TIER_RARE:
+                                rare_major: Rarity = rarity_strings_to_rarity(RARE, TYPE_MAJOR)
+                                player.rare_tokens += utils.tokens_per_rarity_number(
+                                    rare_major.rarity, rare_major.rarity_level)
+                                player.last_bundle_rarity = rare_major
+                            elif new_character_tier == CHARACTER_TIER_VERY_RARE:
+                                very_rare_major: Rarity = rarity_strings_to_rarity(VERY_RARE, TYPE_MAJOR)
+                                player.very_rare_tokens += utils.tokens_per_rarity_number(
+                                    very_rare_major.rarity, very_rare_major.rarity_level)
+                                player.last_bundle_rarity = very_rare_major
+                            elif new_character_tier == CHARACTER_TIER_LEGENDARY:
+                                legendary_minor: Rarity = rarity_strings_to_rarity(LEGENDARY, TYPE_MINOR)
+                                player.legendary_tokens += utils.tokens_per_rarity_number(
+                                    legendary_minor.rarity, legendary_minor.rarity_level)
+                                player.last_bundle_rarity = legendary_minor
                         # proceed with level up
                         character.sessions_on_this_level = 0
                         class_index = 0
@@ -469,6 +463,29 @@ def add_session(player_id_to_data: dict[str, AddSessionData]) -> bool:
     # upload in database
     charactersprovider.add_or_update_players(players)
     return True
+
+
+def add_missing_bundles(player_id) -> bool:
+    player = charactersprovider.get_player(player_id)
+    last_bundle_tier = get_last_bundle_tier(player)
+
+    return False
+
+
+def get_last_bundle_tier(player: Player) -> int:
+    return -1 if not player.last_bundle_rarity else utils.rarity_to_tier(player.last_bundle_rarity.rarity)
+
+
+def get_highest_tier(player: Player) -> int:
+    highest_tier: int = -1
+    for character in player.characters:
+        if highest_tier == -1:
+            highest_tier = utils.character_level_to_tier(character.character_level)
+        else:
+            character_tier = utils.character_level_to_tier(character.character_level)
+            if character_tier > highest_tier:
+                highest_tier = character_tier
+    return highest_tier
 
 
 def add_player(add_player_data: AddPlayerData) -> bool:
