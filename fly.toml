@@ -1,29 +1,18 @@
 
-# Mark: Test VS Prod environment zone. #
+# Environment-specific deployment configuration
+# NOTE: Deployment environment (test/prod) is now controlled by changing 
+# EnvironmentConfig.CURRENT_ENV in config/environment.py
+# This fly.toml can be swapped between test and prod configurations as needed
 
 # TEST configuration:
 #app = 'common-dnd-backend-test'
 #primary_region = 'otp'
-#
-#[build]
-#
-#[http_service]
-#  internal_port = 8080
-#  force_https = true
-#  auto_stop_machines = 'stop'
-#  auto_start_machines = true
-#  min_machines_running = 0
-#  processes = ['app']
-#
-#[[vm]]
-#  memory = '512mb'
-#  cpu_kind = 'shared'
-#  cpus = 1
 
 # PROD configuration:
 app = 'common-dnd-backend'
 primary_region = 'ams'
 
+# Common elements
 [http_service]
   internal_port = 8080
   force_https = true

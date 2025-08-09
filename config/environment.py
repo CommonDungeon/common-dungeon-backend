@@ -1,0 +1,84 @@
+import os
+from enum import Enum
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+class Environment(Enum):
+    DEV = "dev"
+    TEST = "test"
+    PROD = "prod"
+
+
+class EnvironmentConfig:
+    """
+    Centralized environment configuration manager.
+    
+    To switch environments, simply change the CURRENT_ENV variable below.
+    """
+    
+    # ====== ENVIRONMENT SWITCH ======
+    # Change this to switch between environments:
+    # Environment.DEV   - Development (local)
+    # Environment.TEST  - Test deployment 
+    # Environment.PROD  - Production deployment
+    CURRENT_ENV = Environment.DEV
+    # =================================
+    
+    @classmethod
+    def is_dev(cls) -> bool:
+        return cls.CURRENT_ENV == Environment.DEV
+    
+    @classmethod
+    def is_test(cls) -> bool:
+        return cls.CURRENT_ENV == Environment.TEST
+        
+    @classmethod
+    def is_prod(cls) -> bool:
+        return cls.CURRENT_ENV == Environment.PROD
+    
+    @classmethod
+    def get_web_endpoint(cls) -> str:
+        if cls.is_prod():
+            return 'https://commondnd.com/'
+        else:  # dev or test
+            return 'http://localhost:3000/'
+    
+    @classmethod
+    def get_limiter_storage_uri(cls) -> str:
+        if cls.is_prod():
+            return os.getenv('REDIS_URI')
+        else:  # dev or test
+            return "memory://"
+    
+    @classmethod
+    def get_discord_redirect_uri(cls) -> str:
+        if cls.is_prod():
+            return os.getenv("DISCORD_REDIRECT_URI")
+        elif cls.is_test():
+            return os.getenv("DEV_DISCORD_REDIRECT_URI")
+        else:
+            return os.getenv("LOCAL_DISCORD_REDIRECT_URI")
+    
+    @classmethod
+    def get_bot_secret_env_key(cls) -> str:
+        if cls.is_prod():
+            return "DISCORD_BOT_SECRET"
+        else:  # dev or test
+            return "TEST_DISCORD_BOT_SECRET"
+    
+    @classmethod
+    def should_enable_backup(cls) -> bool:
+        return cls.is_prod()
+    
+    @classmethod
+    def should_use_test_data_sources(cls) -> bool:
+        return cls.is_dev() or cls.is_test()
+    
+    @classmethod
+    def get_flask_port(cls) -> int:
+        if cls.is_dev():
+            return 8081
+        else:  # prod or test
+            return 8080
