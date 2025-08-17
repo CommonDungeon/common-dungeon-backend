@@ -5,12 +5,12 @@
 # This fly.toml can be swapped between test and prod configurations as needed
 
 # TEST configuration:
-#app = 'common-dnd-backend-test'
-#primary_region = 'otp'
+app = 'common-dnd-backend-test'
+primary_region = 'otp'
 
 # PROD configuration:
-app = 'common-dnd-backend'
-primary_region = 'ams'
+#app = 'common-dnd-backend'
+#primary_region = 'ams'
 
 # Common elements
 [http_service]
