@@ -25,9 +25,12 @@ def get_all_minor_items():
     )
 
 
-def get_all_always_available_items():
+def get_all_static_shop_items():
+    static_shop_items = get_all_minor_items()
+    for item in items_ref_2.order_by_child(ITEM_FIELD_ALWAYS_AVAILABLE).equal_to(True).get().values():
+        static_shop_items.append(item)
     return sorted(
-        items_ref_2.order_by_child(ITEM_FIELD_ALWAYS_AVAILABLE).equal_to(True).get().values(),
+        static_shop_items,
         key=lambda value: value[ITEM_FIELD_NAME]
     )
 
@@ -127,7 +130,8 @@ def append_new_item(new_items: list, item):
             field_rarity_level: extract_rarity_level(item, translated_item_name),
             "description": description_from_entries(item[field_entries]) if field_entries in item
             else "*missing description*",
-            "consumable": translated_item_name in consumable_items
+            "consumable": translated_item_name in consumable_items,
+            "always_available": False
         })
 
 
@@ -174,11 +178,6 @@ def description_from_entries(entries: list[str, dict]) -> str:
 
 def replace_text(input_string):
     return re.sub(r'{@\w+ ([^|}]*)[^}]*}', r'\1', input_string)
-
-
-# TODO: use
-def contains_plus(item_string: str) -> bool:
-    return '+' in item_string
 
 
 field_name = 'name'
@@ -525,7 +524,7 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=False
         ),
         create_item(
             name="Potion of Resistance",
