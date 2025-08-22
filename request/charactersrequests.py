@@ -314,3 +314,19 @@ def change_player_status():
             return jsonify({'message': 'Player status was not changed.'}), 418
 
     return requestutils.execute_admin_request(change_player_status_action)
+
+
+@app.route('/add_missing_bundles', methods=['POST'])
+def add_missing_bundles():
+    def add_missing_bundles_action():
+        request_json = request.json
+        player_id = request_json.get('player_id')
+        if not player_id:
+            return jsonify({'message': 'Player ID not provided.'}), 417
+        
+        if characters.add_missing_bundles(player_id):
+            return jsonify({'message': 'Missing token bundles added successfully.'}), 200
+        else:
+            return jsonify({'message': 'No missing token bundles to add.'}), 200
+    
+    return requestutils.execute_admin_request(add_missing_bundles_action)

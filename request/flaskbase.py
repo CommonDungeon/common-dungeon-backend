@@ -9,11 +9,9 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from request import requestutils
 import hashlib
+from config.environment import EnvironmentConfig
 
-prod_web_endpoint = 'https://commondnd.com/'
-dev_web_endpoint = 'http://localhost:3000/'
-# Mark: Test VS Prod environment zone. #
-web_endpoint = dev_web_endpoint
+web_endpoint = EnvironmentConfig.get_web_endpoint()
 
 load_dotenv()
 
@@ -31,10 +29,7 @@ socketio = SocketIO(app, cors_allowed_origins=[
     "https://common-dnd-backend-test.fly.dev", "http://localhost:3000"],
                     async_mode="gevent")
 
-dev_limiter_storage_uri = "memory://"
-prod_limiter_storage_uri = os.getenv('REDIS_URI')
-# Mark: Test VS Prod environment zone. #
-limiter_storage_uri = dev_limiter_storage_uri
+limiter_storage_uri = EnvironmentConfig.get_limiter_storage_uri()
 
 
 def _limiter_key_func() -> str:
@@ -69,5 +64,4 @@ from request import home, magicshoprequests, authorizationrequests, charactersre
 
 
 def init_flask():
-    # Mark: Test VS Prod environment zone. #
-    socketio.run(app, host='0.0.0.0', port=8081)
+    socketio.run(app, host='0.0.0.0', port=EnvironmentConfig.get_flask_port())

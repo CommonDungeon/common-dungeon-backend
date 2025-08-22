@@ -5,6 +5,7 @@ import os
 from dotenv import load_dotenv
 from controller import authorization
 from model.session import Session
+from config.environment import EnvironmentConfig
 
 load_dotenv()
 
@@ -22,8 +23,8 @@ def check_token(token) -> bool:
 
 
 def check_bot_secret(bot_secret) -> bool:
-    # Mark: Test VS Prod environment zone. #
-    return bot_secret == os.getenv("TEST_DISCORD_BOT_SECRET")
+    bot_secret_env_key = EnvironmentConfig.get_bot_secret_env_key()
+    return bot_secret == os.getenv(bot_secret_env_key)
 
 
 def check_discord_token(token):

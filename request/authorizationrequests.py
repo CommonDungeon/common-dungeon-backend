@@ -7,6 +7,7 @@ from request import requestutils
 from typing import Optional
 from model.session import Session
 from provider import charactersprovider
+from config.environment import EnvironmentConfig
 
 load_dotenv()
 
@@ -25,8 +26,7 @@ discord = oauth.register(
 
 @app.route('/login')
 def login():
-    # Mark: Test VS Prod environment zone. #
-    redirect_uri = os.getenv("DEV_DISCORD_REDIRECT_URI")
+    redirect_uri = EnvironmentConfig.get_discord_redirect_uri()
     return discord.authorize_redirect(redirect_uri)
 
 
