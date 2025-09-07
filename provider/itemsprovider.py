@@ -6,6 +6,7 @@ from typing import Optional
 
 
 cached_minor_items: Optional[list] = None
+cached_static_shop_items: Optional[list] = None
 
 
 def get_all_items() -> list[Item]:
@@ -29,6 +30,25 @@ def get_all_minor_items_data() -> list:
 
 def get_minor_item_by_name(item_name: str) -> Optional[Item]:
     all_items = get_all_minor_items_data()
+    for item in all_items:
+        if item[ITEM_FIELD_NAME] == item_name:
+            return map_item_data_to_item(item)
+    return None
+
+
+def get_all_static_shop_items() -> list[Item]:
+    return map_item_data_to_item_list(get_all_static_shop_items_data())
+
+
+def get_all_static_shop_items_data() -> list:
+    global cached_static_shop_items
+    if cached_static_shop_items is None:
+        cached_static_shop_items = itemssource.get_all_static_shop_items()
+    return cached_static_shop_items
+
+
+def get_static_shop_item_by_name(item_name: str) -> Optional[Item]:
+    all_items = get_all_static_shop_items_data()
     for item in all_items:
         if item[ITEM_FIELD_NAME] == item_name:
             return map_item_data_to_item(item)

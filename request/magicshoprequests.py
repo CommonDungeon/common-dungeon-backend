@@ -20,14 +20,14 @@ def get_magic_shop_last_date():
 @app.route('/static_shop_items', methods=['GET'])
 def get_static_shop_items():
     def get_static_shop_items_action(token):
-        minor_items_data = itemsprovider.get_all_minor_items_data()
-        for item in minor_items_data:
+        static_shop_items_data = itemsprovider.get_all_static_shop_items_data()
+        for item in static_shop_items_data:
             item['price_in_tokens'] = utils.tokens_per_rarity_number(
                 #  TODO: move these to somewhere more appropriate (source/provider)
                 rarity=item[sourcefields.ITEM_FIELD_RARITY],
                 rarity_level=item[sourcefields.ITEM_FIELD_RARITY_LEVEL]
             )
-        return jsonify(minor_items_data), 200
+        return jsonify(static_shop_items_data), 200
 
     return requestutils.execute_regular_request(get_static_shop_items_action)
 
@@ -37,7 +37,7 @@ def buy_static_shop_item():
     def buy_static_shop_item_action(token):
         player_id = requestutils.extract_player_id(token)
         item_name = request.json['item_name']
-        item = itemsprovider.get_minor_item_by_name(item_name)
+        item = itemsprovider.get_static_shop_item_by_name(item_name)
         if staticshop.sell_item(player_id, staticshop.item_to_shop_item(item)):
             return jsonify({'message': f'{item_name} bought successfully.'}), 200
         return jsonify({'message': f'{item_name} could not be sold.'}), 417

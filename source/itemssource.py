@@ -25,9 +25,12 @@ def get_all_minor_items():
     )
 
 
-def get_all_always_available_items():
+def get_all_static_shop_items():
+    static_shop_items = get_all_minor_items()
+    for item in items_ref_2.order_by_child(ITEM_FIELD_ALWAYS_AVAILABLE).equal_to(True).get().values():
+        static_shop_items.append(item)
     return sorted(
-        items_ref_2.order_by_child(ITEM_FIELD_ALWAYS_AVAILABLE).equal_to(True).get().values(),
+        static_shop_items,
         key=lambda value: value[ITEM_FIELD_NAME]
     )
 
@@ -56,9 +59,13 @@ def mix_all_items_and_all_items_2():
             name2 = item2[field_name]
             if name1 == name2 or name1 in name2 or name2 in name1 or name1[:7] in name2 or name2[:7] in name1:
                 has_match = True
-        if not has_match:
+        if not has_match and item[field_name] not in excluded_item_names:
             item['consumable'] = item[field_name] in consumable_items
             new_list.append(item)
+    
+    # Also filter out excluded items from the final list
+    new_list = [item for item in new_list if item[field_name] not in excluded_item_names]
+    
     items_ref_2.set({item['name']: item for item in new_list})
 
 
@@ -77,6 +84,8 @@ def init_in_firebase():
                 item_copy = copy.deepcopy(item)
                 item_copy[field_name] = fixed_name
                 append_new_item(new_items, item_copy)
+    for item in manually_inserted_items():
+        new_items.append(item)
     items_ref_2.set({item['name']: item for item in new_items})
 
 
@@ -121,7 +130,8 @@ def append_new_item(new_items: list, item):
             field_rarity_level: extract_rarity_level(item, translated_item_name),
             "description": description_from_entries(item[field_entries]) if field_entries in item
             else "*missing description*",
-            "consumable": translated_item_name in consumable_items
+            "consumable": translated_item_name in consumable_items,
+            "always_available": False
         })
 
 
@@ -168,11 +178,6 @@ def description_from_entries(entries: list[str, dict]) -> str:
 
 def replace_text(input_string):
     return re.sub(r'{@\w+ ([^|}]*)[^}]*}', r'\1', input_string)
-
-
-# TODO: use
-def contains_plus(item_string: str) -> bool:
-    return '+' in item_string
 
 
 field_name = 'name'
@@ -323,19 +328,251 @@ init_TYPE_MAJOR = "major"
 permitted_rarities = [init_COMMON, init_UNCOMMON, init_RARE, init_VERY_RARE, init_LEGENDARY]
 permitted_rarity_levels = [init_TYPE_MINOR, init_TYPE_MAJOR]
 
-# TODO: use
-def manually_inserted_items() -> list:
+
+excluded_item_names = [
+    # ===== BASIC +X WEAPONS =====
+    # Simple numerical bonuses without unique properties
+    
+    # Melee Weapons
+    "Battleaxe +1", "Battleaxe +2", "Battleaxe +3",
+    "Club +1", "Club +2", "Club +3", 
+    "Dart +1", "Dart +2", "Dart +3",
+    "Flail +1", "Flail +2", "Flail +3",
+    "Glaive +1", "Glaive +2", "Glaive +3",
+    "Greatclub +1", "Greatclub +2", "Greatclub +3",
+    "Greatsword +1", "Greatsword +2", "Greatsword +3",
+    "Halberd +1", "Halberd +2", "Halberd +3",
+    "Handaxe +1", "Handaxe +2", "Handaxe +3",
+    "Lance +1", "Lance +2", "Lance +3",
+    "Longsword +1", "Longsword +2", "Longsword +3",
+    "Mace +1", "Mace +2", "Mace +3",
+    "Maul +1", "Maul +2", "Maul +3",
+    "Morningstar +1", "Morningstar +2", "Morningstar +3",
+    "Pike +1", "Pike +2", "Pike +3",
+    "Quarterstaff +1", "Quarterstaff +2", "Quarterstaff +3",
+    "Rapier +1", "Rapier +2", "Rapier +3",
+    "Shortsword +1", "Shortsword +2", "Shortsword +3",
+    "Sickle +1", "Sickle +2", "Sickle +3",
+    "Spear +1", "Spear +2", "Spear +3",
+    "Warhammer +1", "Warhammer +2", "Warhammer +3",
+    "Whip +1", "Whip +2", "Whip +3",
+    
+    # Ranged Weapons
+    "Blowgun +1", "Blowgun +2", "Blowgun +3",
+    "Crossbow, hand +1", "Crossbow, hand +2", "Crossbow, hand +3",
+    "Crossbow, heavy +1", "Crossbow, heavy +2", "Crossbow, heavy +3",
+    "Crossbow, light +1", "Crossbow, light +2", "Crossbow, light +3",
+    "Shortbow +1", "Shortbow +2", "Shortbow +3",
+    "Sling +1", "Sling +2", "Sling +3",
+    
+    # ===== BASIC +X ARMOR =====
+    # Simple AC bonuses without unique properties
+    "Chain Mail Armor +1", "Chain Mail Armor +2", "Chain Mail Armor +3",
+    "Chain Shirt Armor +1", "Chain Shirt Armor +2", "Chain Shirt Armor +3",
+    "Hide Armor +1", "Hide Armor +2", "Hide Armor +3",
+    "Padded Armor +1", "Padded Armor +2", "Padded Armor +3",
+    "Ring Mail Armor +1", "Ring Mail Armor +2", "Ring Mail Armor +3",
+    "Splint Armor +1", "Splint Armor +2", "Splint Armor +3",
+    
+    # ===== RESISTANCE ARMOR =====
+    # Single damage type resistance (basic elemental protection)
+    "Armor of Acid Resistance",
+    "Armor of Cold Resistance", 
+    "Armor of Fire Resistance",
+    "Armor of Force Resistance",
+    "Armor of Lightning Resistance",
+    "Armor of Necrotic Resistance",
+    "Armor of Poison Resistance",
+    "Armor of Psychic Resistance",
+    "Armor of Radiant Resistance",
+    "Armor of Thunder Resistance"
+]
+
+
+# Always available basic magic items for general availability
+def manually_inserted_items() -> list[dict]:
     return [
-        # TODO: add real items
-        create_item("asd"),
-        create_item("dsa")
+        create_item(
+            name="+1 Weapon",
+            description="You have a +1 bonus to attack and damage rolls made with this magic weapon.",
+            price="1000 gp",
+            rarity=init_UNCOMMON,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True
+        ),
+        create_item(
+            name="+2 Weapon",
+            description="You have a +2 bonus to attack and damage rolls made with this magic weapon.",
+            price="4000 gp",
+            rarity=init_RARE,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True
+        ),
+        create_item(
+            name="+3 Weapon",
+            description="You have a +3 bonus to attack and damage rolls made with this magic weapon.",
+            price="16000 gp",
+            rarity=init_VERY_RARE,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True
+        ),
+        create_item(
+            name="+1 Armor",
+            description="You have a +1 bonus to AC while wearing this armor.",
+            price="1500 gp",
+            rarity=init_RARE,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True
+        ),
+        create_item(
+            name="+2 Armor",
+            description="You have a +2 bonus to AC while wearing this armor.",
+            price="6000 gp",
+            rarity=init_VERY_RARE,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True
+        ),
+        create_item(
+            name="+3 Armor",
+            description="You have a +3 bonus to AC while wearing this armor.",
+            price="24000 gp",
+            rarity=init_LEGENDARY,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True
+        ),
+        create_item(
+            name="+1 Shield",
+            description="While holding this Shield, you have a bonus to Armor Class determined by the Shield’s rarity, in addition to the Shield’s normal bonus to AC."
+                        "\nShields require the Utilize action to Don or Doff. You gain the Armor Class benefit of a Shield only if you have training with it.",
+            price="1500 gp",
+            rarity=init_UNCOMMON,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True
+        ),
+        create_item(
+            name="+2 Shield",
+            description="While holding this Shield, you have a bonus to Armor Class determined by the Shield’s rarity, in addition to the Shield’s normal bonus to AC."
+                        "\nShields require the Utilize action to Don or Doff. You gain the Armor Class benefit of a Shield only if you have training with it.",
+            price="6000 gp",
+            rarity=init_RARE,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True
+        ),
+        create_item(
+            name="+3 Shield",
+            description="While holding this Shield, you have a bonus to Armor Class determined by the Shield’s rarity, in addition to the Shield’s normal bonus to AC."
+                        "\nShields require the Utilize action to Don or Doff. You gain the Armor Class benefit of a Shield only if you have training with it.",
+            price="24000 gp",
+            rarity=init_VERY_RARE,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True
+        ),
+        create_item(
+            name="Armor of Resistance",
+            description="You have Resistance to one type of damage while you wear this armor. The DM chooses the type or determines it randomly by rolling on the following table.\n"
+                        "**d10** | **Damage Type**\n"
+                        "   1    | Acid\n"
+                        "   2    | Cold\n"
+                        "   3    | Fire\n"
+                        "   4    | Force\n"
+                        "   5    | Lightning\n"
+                        "   6    | Necrotic\n"
+                        "   7    | Poison\n"
+                        "   8    | Psychic\n"
+                        "   9    | Radiant\n"
+                        "  10    | Thunder\n",
+            price="6000 gp",
+            rarity=init_RARE,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=False
+        ),
+        create_item(
+            name="Potion of Resistance",
+            description="When you drink this potion, you have Resistance to one type of damage for 1 hour. The DM chooses the type or determines it randomly by rolling on the following table.\n"
+                        "**d10** | **Damage Type**\n"
+                        "   1    | Acid\n"
+                        "   2    | Cold\n"
+                        "   3    | Fire\n"
+                        "   4    | Force\n"
+                        "   5    | Lightning\n"
+                        "   6    | Necrotic\n"
+                        "   7    | Poison\n"
+                        "   8    | Psychic\n"
+                        "   9    | Radiant\n"
+                        "  10    | Thunder\n",
+            price="300 gp",
+            rarity=init_UNCOMMON,
+            rarity_level=init_TYPE_MINOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=False
+        ),
     ]
 
+
 def create_item(
-        name: str
-#         TODO: rest of args
+        name: str,
+        description: str,
+        price: str,
+        rarity: str,
+        rarity_level: str,
+        attunement: bool,
+        consumable: bool,
+        official: bool,
+        banned: bool,
+        always_available: bool
 ) -> dict:
     return {
-        "name": name
-    #     TODO: rest of args
+        ITEM_FIELD_NAME: name,
+        ITEM_FIELD_DESCRIPTION: description,
+        ITEM_FIELD_PRICE: price,
+        ITEM_FIELD_RARITY: rarity,
+        ITEM_FIELD_RARITY_LEVEL: rarity_level,
+        ITEM_FIELD_ATTUNEMENT: attunement,
+        ITEM_FIELD_CONSUMABLE: consumable,
+        ITEM_FIELD_OFFICIAL: official,
+        ITEM_FIELD_BANNED: banned,
+        ITEM_FIELD_ALWAYS_AVAILABLE: always_available
     }
