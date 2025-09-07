@@ -75,6 +75,59 @@ def is_at_least_moderator():
     return requestutils.execute_moderator_request(is_at_least_moderator_action)
 
 
+@app.route('/auth/code', methods=['POST'])
+def android_oauth():
+    from flask import request
+    import requests
+    
+    data = request.get_json()
+    if not data or 'code' not in data or 'code_verifier' not in data:
+        return jsonify({'message': 'Missing required fields: code and code_verifier'}), 400
+    
+    auth_code = data['code']
+    code_verifier = data['code_verifier']
+    
+    token_data = {
+        'client_id': client_id,
+        'client_secret': client_secret,
+        'grant_type': 'authorization_code',
+        'code': auth_code,
+        'code_verifier': code_verifier
+    }
+    
+    try:
+        token_response = requests.post(
+            'https://discord.com/api/oauth2/token',
+            data=token_data,
+            headers={'Content-Type': 'application/x-www-form-urlencoded'}
+        )
+        
+        if token_response.status_code != 200:
+            return jsonify({'message': 'Failed to exchange authorization code'}), 400
+            
+        token_info = token_response.json()
+        access_token = token_info['access_token']
+        
+        user_response = requests.get(
+            'https://discord.com/api/v10/users/@me',
+            headers={'Authorization': f'Bearer {access_token}'}
+        )
+        
+        if user_response.status_code != 200:
+            return jsonify({'message': 'Failed to get user info'}), 400
+            
+        user = user_response.json()
+        
+        authorization.add_session(
+            session=Session.from_json(auth_token=access_token, player_session_data_json=user)
+        )
+        
+        return jsonify({'access_token': access_token}), 200
+        
+    except Exception as e:
+        return jsonify({'message': 'OAuth flow failed'}), 500
+
+
 @app.route('/logout')
 def logout():
     token = requestutils.extract_token()
