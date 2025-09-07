@@ -107,6 +107,10 @@ def android_oauth():
             
         token_info = token_response.json()
         access_token = token_info['access_token']
+        scope = token_info.get('scope', '')
+        
+        if scope != 'identify':
+            return jsonify({'message': 'Invalid scope. Only "identify" scope is allowed'}), 400
         
         user_response = requests.get(
             'https://discord.com/api/v10/users/@me',
