@@ -1,6 +1,6 @@
 from request.flaskbase import app, oauth, web_endpoint
 import os
-from flask import jsonify, redirect
+from flask import jsonify, redirect, request
 from dotenv import load_dotenv
 from controller import authorization
 from request import requestutils
@@ -8,6 +8,7 @@ from typing import Optional
 from model.session import Session
 from provider import charactersprovider
 from config.environment import EnvironmentConfig
+import requests
 
 load_dotenv()
 
@@ -77,57 +78,64 @@ def is_at_least_moderator():
 
 @app.route('/auth/code', methods=['POST'])
 def android_oauth():
-    from flask import request
-    import requests
-    
     data = request.get_json()
     if not data or 'code' not in data or 'code_verifier' not in data:
         return jsonify({'message': 'Missing required fields: code and code_verifier'}), 400
-    
+
     auth_code = data['code']
     code_verifier = data['code_verifier']
-    
+    redirect_uri = data['redirect_uri']
+
     token_data = {
-        'client_id': client_id,
-        'client_secret': client_secret,
         'grant_type': 'authorization_code',
         'code': auth_code,
-        'code_verifier': code_verifier
+        'code_verifier': code_verifier,
+        'redirect_uri': redirect_uri
     }
-    
+
     try:
         token_response = requests.post(
             'https://discord.com/api/oauth2/token',
             data=token_data,
-            headers={'Content-Type': 'application/x-www-form-urlencoded'}
+            headers={'Content-Type': 'application/x-www-form-urlencoded'},
+            auth=(client_id, client_secret)
         )
-        
+
         if token_response.status_code != 200:
-            return jsonify({'message': 'Failed to exchange authorization code'}), 400
-            
+            return jsonify(
+                {
+                    'message': 'Failed to exchange authorization code.',
+                    'token_response_code': f'{token_response.status_code}',
+                    'token_response_reason': f'{token_response.reason}',
+                    'token_response_text': f'{token_response.text}',
+                    'auth_code_from_client': auth_code,
+                    'code_verifier_from_client': code_verifier
+                }
+            ), 400
+
         token_info = token_response.json()
         access_token = token_info['access_token']
         scope = token_info.get('scope', '')
-        
+
         if scope != 'identify':
             return jsonify({'message': 'Invalid scope. Only "identify" scope is allowed'}), 400
-        
+
         user_response = requests.get(
             'https://discord.com/api/v10/users/@me',
             headers={'Authorization': f'Bearer {access_token}'}
         )
-        
+
         if user_response.status_code != 200:
             return jsonify({'message': 'Failed to get user info'}), 400
-            
+
         user = user_response.json()
-        
+
         authorization.add_session(
             session=Session.from_json(auth_token=access_token, player_session_data_json=user)
         )
-        
+
         return jsonify({'access_token': access_token}), 200
-        
+
     except Exception as e:
         return jsonify({'message': 'OAuth flow failed'}), 500
 
