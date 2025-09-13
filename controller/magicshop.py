@@ -59,7 +59,7 @@ def generate_random_shop_list(character_levels_csv: str) -> list[Item]:
     very_rare = list()
     legendary = list()
     for item in items_from_firebase:
-        if item.banned:
+        if item.banned or item.always_available:
             continue
         rarity = item.rarity
         if rarity.rarity == COMMON and max_rarity_ordinal >= COMMON_ORDINAL:
