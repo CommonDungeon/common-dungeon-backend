@@ -64,4 +64,4 @@ from request import home, magicshoprequests, authorizationrequests, charactersre
 
 
 def init_flask():
-    socketio.run(app, host='0.0.0.0', port=EnvironmentConfig.get_flask_port())
+    socketio.run(app, host='0.0.0.0', port=8080)

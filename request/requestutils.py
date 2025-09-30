@@ -70,3 +70,10 @@ def execute_regular_request(action):
 def extract_player_id(token):
     session: Optional[Session] = authorization.get_session(token)
     return session.player_session_data.player_id if session else request.json['player_id']
+
+
+def extract_moderator_name() -> str:
+    token = extract_token()
+    session: Optional[Session] = authorization.get_session(token)
+    return 'Bogdy' if check_bot_secret(token) else 'unknown' \
+        if session is None else session.player_session_data.username

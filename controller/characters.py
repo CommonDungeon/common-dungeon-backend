@@ -763,3 +763,34 @@ def set_character_max_level(player_id, character_name: str, max_level: int):
     character.max_level = max_level_int
     charactersprovider.add_or_update_player(player)
     return True
+
+
+def add_arbitrary_tokens(player_id, quantity:int, token_rarity: TokenRarity) -> bool:
+    if quantity <= 0:
+        return False
+    player = charactersprovider.get_player(player_id)
+    _add_tokens_to_player(player, quantity, token_rarity)
+    charactersprovider.add_or_update_player(player)
+    return True
+
+
+def subtract_arbitrary_tokens(player_id, quantity:int, token_rarity: TokenRarity) -> bool:
+    if quantity <= 0:
+        return False
+    player = charactersprovider.get_player(player_id)
+    _add_tokens_to_player(player, -quantity, token_rarity)
+    charactersprovider.add_or_update_player(player)
+    return True
+
+
+def _add_tokens_to_player(player: Player, quantity:int, token_rarity: TokenRarity):
+    if token_rarity == TokenRarity.Common:
+        player.common_tokens += quantity
+    elif token_rarity == TokenRarity.Uncommon:
+        player.uncommon_tokens += quantity
+    elif token_rarity == TokenRarity.Rare:
+        player.rare_tokens += quantity
+    elif token_rarity == TokenRarity.VeryRare:
+        player.very_rare_tokens += quantity
+    elif token_rarity == TokenRarity.Legendary:
+        player.legendary_tokens += quantity
