@@ -73,6 +73,9 @@ def extract_player_id(token):
 
 
 def extract_moderator_name() -> str:
+    moderator_name = str(request.json.get('moderator_name'))
+    if moderator_name and len(moderator_name) > 0:
+        return moderator_name
     token = extract_token()
     session: Optional[Session] = authorization.get_session(token)
     return 'Bogdy' if check_bot_secret(token) else 'unknown' \
