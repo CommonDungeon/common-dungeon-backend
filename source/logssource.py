@@ -2,6 +2,7 @@ from firebase_admin import db
 from model.addsessiondata import AddSessionData
 from model.tokenconversionresult import TokenConversionResult
 from datetime import datetime
+from model.tokenrarity import TokenRarity, token_rarity_to_name
 
 global logs_ref
 global logs_path
@@ -49,3 +50,25 @@ def log_token_conversion(player_id, conversion_result: TokenConversionResult):
             'to_rarity': conversion_result.to_rarity.name
         }
     })
+
+
+def log_arbitrary_token_transaction(
+        moderator_name: str,
+        beneficiary_player_id,
+        quantity: int,
+        token_rarity: TokenRarity,
+        is_subtraction: bool
+):
+    timestamp_key = str(int(datetime.now().timestamp()))
+    arbitrary_token_transaction_ref = db.reference(f'{logs_path}/arbitrary_token_transactions')
+    arbitrary_token_transaction_ref.update(
+        {
+            timestamp_key: {
+                'moderator_name': moderator_name,
+                'beneficiary_player_id': beneficiary_player_id,
+                'quantity': quantity,
+                'token_rarity': token_rarity_to_name(token_rarity),
+                'is_subtraction': is_subtraction
+            }
+        }
+    )

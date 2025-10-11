@@ -1,3 +1,4 @@
+from model.tokenrarity import TokenRarity, token_rarity_from_name
 from request.flaskbase import app
 from flask_cors import cross_origin
 from model.addsessiondata import AddSessionData
@@ -143,7 +144,8 @@ def add_player_session():
         request_json = request.json
         player_id_to_data = dict()
         player_ids = list()
-        for player_data in request_json:
+        players_data = request_json.get('players_data')
+        for player_data in players_data:
             player_id = player_data['player_id']
             class_name = '' if 'class_name' not in player_data or player_data['class_name'] is None else player_data[
                 'class_name']
@@ -155,11 +157,7 @@ def add_player_session():
                 is_dm=player_data['is_dm']
             )
         if characters.add_session(player_id_to_data):
-            token = requestutils.extract_token()
-            session: Optional[Session] = authorization.get_session(token)
-            moderator_name = 'Bogdy' if requestutils.check_bot_secret(token) else 'unknown' \
-                if session is None else session.player_session_data.username
-            log_data = logssource.log_add_session(moderator_name, player_id_to_data)
+            log_data = logssource.log_add_session(requestutils.extract_moderator_name(), player_id_to_data)
             socketio.emit('refresh_player_messages', {'player_ids': player_ids})
             print(f'Session added: {log_data}')
             return jsonify(
@@ -330,3 +328,69 @@ def add_missing_bundles():
             return jsonify({'message': 'No missing token bundles to add.'}), 200
     
     return requestutils.execute_admin_request(add_missing_bundles_action)
+
+
+@app.route('/add_arbitrary_tokens', methods=['POST'])
+def add_arbitrary_tokens():
+    def add_arbitrary_tokens_action():
+        request_json = request.json
+        player_id = request_json.get('player_id')
+        quantity = request_json.get('quantity')
+        token_rarity_string = request_json.get('token_rarity')
+        token_rarity = token_rarity_from_name(token_rarity_string)
+        if not token_rarity:
+            return jsonify({'message': f'Invalid token rarity: {token_rarity_string}'}), 417
+        if quantity <= 0:
+            return jsonify({'message': 'Quantity must be a positive number'}), 417
+        if not player_id:
+            return jsonify({'message': 'Player ID is required'}), 417
+        if characters.add_arbitrary_tokens(player_id, quantity, token_rarity):
+            logssource.log_arbitrary_token_transaction(
+                moderator_name=requestutils.extract_moderator_name(),
+                beneficiary_player_id=player_id,
+                quantity=quantity,
+                token_rarity=token_rarity,
+                is_subtraction=False
+            )
+            return jsonify(
+                {'message': f'Successfully added {quantity} {token_rarity_string} tokens to player {player_id}'}
+            ), 200
+        else:
+            return jsonify(
+                {'message': f'Failed to add {quantity} {token_rarity_string} tokens to player {player_id}'}
+            ), 417
+
+    return requestutils.execute_moderator_request(add_arbitrary_tokens_action)
+
+
+@app.route('/subtract_arbitrary_tokens', methods=['POST'])
+def subtract_arbitrary_tokens():
+    def subtract_arbitrary_tokens_action():
+        request_json = request.json
+        player_id = request_json.get('player_id')
+        quantity = request_json.get('quantity')
+        token_rarity_string = request_json.get('token_rarity')
+        token_rarity = token_rarity_from_name(token_rarity_string)
+        if not token_rarity:
+            return jsonify({'message': f'Invalid token rarity: {token_rarity_string}'}), 417
+        if quantity <= 0:
+            return jsonify({'message': 'Quantity must be a positive number'}), 417
+        if not player_id:
+            return jsonify({'message': 'Player ID is required'}), 417
+        if characters.subtract_arbitrary_tokens(player_id, quantity, token_rarity):
+            logssource.log_arbitrary_token_transaction(
+                moderator_name=requestutils.extract_moderator_name(),
+                beneficiary_player_id=player_id,
+                quantity=quantity,
+                token_rarity=token_rarity,
+                is_subtraction=True
+            )
+            return jsonify(
+                {'message': f'Successfully subtracted {quantity} {token_rarity_string} tokens from player {player_id}'}
+            ), 200
+        else:
+            return jsonify(
+                {'message': f'Failed to subtract {quantity} {token_rarity_string} tokens from player {player_id}'}
+            ), 417
+
+    return requestutils.execute_moderator_request(subtract_arbitrary_tokens_action)

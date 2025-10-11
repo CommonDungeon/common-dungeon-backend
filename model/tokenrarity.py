@@ -1,5 +1,6 @@
 from enum import Enum
 from typing import Optional
+from util import utils
 
 
 class TokenRarity(Enum):
@@ -24,3 +25,17 @@ def token_rarity_from_name(token_rarity_name: str) -> Optional[TokenRarity]:
         return TokenRarity.Legendary
     else:
         return None
+
+
+def token_rarity_to_name(token_rarity: TokenRarity) -> str:
+    if token_rarity == TokenRarity.Common:
+        return utils.COMMON
+    elif token_rarity == TokenRarity.Uncommon:
+        return utils.UNCOMMON
+    elif token_rarity == TokenRarity.Rare:
+        return utils.RARE
+    elif token_rarity == TokenRarity.VeryRare:
+        return utils.VERY_RARE
+    elif token_rarity == TokenRarity.Legendary:
+        return utils.LEGENDARY
+    raise ValueError(f'Unhandled TokenRarity: {token_rarity.name}')
