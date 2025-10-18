@@ -28,6 +28,18 @@ def initialize_characters_channel():
     return requestutils.execute_admin_request(initialize_characters_channel_action)
 
 
+@app.route('/initialize_characters_forum_channel', methods=['POST'])
+def initialize_characters_forum_channel():
+    def initialize_characters_forum_channel_action():
+        request_json = request.json
+        channelsprovider.initialize_characters_forum_channel(
+            channel_id=request_json['channel_id']
+        )
+        return jsonify({'message': 'Initialized characters forum channel.'}), 200
+
+    return requestutils.execute_admin_request(initialize_characters_forum_channel_action)
+
+
 @app.route('/initialize_static_shop_channel', methods=['POST'])
 def initialize_static_shop_channel():
     def initialize_static_shop_channel_action():
@@ -46,6 +58,14 @@ def get_characters_info_channel_id():
         return jsonify({'channel_id': channelsprovider.get_characters_info_channel_id()}), 200
 
     return requestutils.execute_admin_request(get_characters_info_channel_id_action)
+
+
+@app.route('/get_characters_forum_channel_id', methods=['GET'])
+def get_characters_forum_channel_id():
+    def get_characters_forum_channel_id_action():
+        return jsonify({'channel_id': channelsprovider.get_characters_forum_channel_id()}), 200
+
+    return requestutils.execute_admin_request(get_characters_forum_channel_id_action)
 
 
 @app.route('/get_shop_channel_id', methods=['GET'])
