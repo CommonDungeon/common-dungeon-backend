@@ -20,6 +20,19 @@ def get_all_session_logs():
     return db.reference(f'{logs_path}/add_session').get()
 
 
+def get_session_logs_range(start_timestamp: int, end_timestamp: int):
+    all_logs = db.reference(f'{logs_path}/add_session').get()
+    if not all_logs or not isinstance(all_logs, dict):
+        return {}
+
+    filtered_logs = {
+        timestamp: log_data
+        for timestamp, log_data in all_logs.items()
+        if start_timestamp <= int(timestamp) <= end_timestamp
+    }
+    return filtered_logs
+
+
 def log_add_session(moderator_name, player_id_to_data: dict[str, AddSessionData]) -> dict:
     add_session_ref = db.reference(f'{logs_path}/add_session')
     log_dict = dict()
