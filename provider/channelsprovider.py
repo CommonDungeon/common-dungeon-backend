@@ -9,12 +9,20 @@ def initialize_characters_channel(channel_id):
     channelssource.set_character_info_channel_id(channel_id)
 
 
+def initialize_characters_forum_channel(channel_id):
+    channelssource.set_characters_forum_channel_id(channel_id)
+
+
 def initialize_static_shop_channel(channel_id):
     channelssource.set_static_shop_channel_id(channel_id)
 
 
 def get_characters_info_channel_id() -> int:
     return channelssource.get_characters_info_channel_id()
+
+
+def get_characters_forum_channel_id() -> int:
+    return channelssource.get_characters_forum_channel_id()
 
 
 def get_shop_channel_id() -> int:

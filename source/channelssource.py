@@ -41,6 +41,10 @@ def get_characters_info_channel_id() -> int:
     return get_server_reference_id("character_info_channel_id")
 
 
+def get_characters_forum_channel_id() -> int:
+    return get_server_reference_id("characters_forum_channel_id")
+
+
 def get_static_shop_channel_id() -> int:
     return get_server_reference_id("static_shop_channel_id")
 
@@ -59,6 +63,10 @@ def set_shop_channel_id(shop_channel_id):
 
 def set_character_info_channel_id(character_info_channel_id):
     set_server_reference_id("character_info_channel_id", character_info_channel_id)
+
+
+def set_characters_forum_channel_id(characters_forum_channel_id: int):
+    set_server_reference_id("characters_forum_channel_id", characters_forum_channel_id)
 
 
 def set_static_shop_channel_id(static_shop_channel_id):

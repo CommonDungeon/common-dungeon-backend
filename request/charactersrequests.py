@@ -51,6 +51,24 @@ def get_all_players():
     return requestutils.execute_regular_request(get_all_players_action)
 
 
+@app.route('/get_players')
+def get_players():
+    def get_players_action(token):
+        player_ids = request.args.getlist('player_ids')
+        if not player_ids or len(player_ids) == 0:
+            return jsonify({'message': 'Player IDs not provided.'}), 417
+        include_inventory = request.args.get('include_inventory', 'true') == 'true'
+        include_characters = request.args.get('include_characters', 'true') == 'true'
+        players_data = playerssource.get_players(
+            player_ids=player_ids,
+            include_inventory=include_inventory,
+            include_characters=include_characters
+        )
+        return jsonify(players_data), 200
+
+    return requestutils.execute_regular_request(get_players_action)
+
+
 @app.route('/update_in_players', methods=['POST'])
 def update_in_players():
     def update_in_players_action():

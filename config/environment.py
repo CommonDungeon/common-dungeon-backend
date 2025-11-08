@@ -75,10 +75,3 @@ class EnvironmentConfig:
     @classmethod
     def should_use_test_data_sources(cls) -> bool:
         return cls.is_dev() or cls.is_test()
-    
-    @classmethod
-    def get_flask_port(cls) -> int:
-        if cls.is_dev():
-            return 8081
-        else:  # prod or test
-            return 8080
