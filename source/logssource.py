@@ -120,3 +120,19 @@ def log_add_character(moderator_name: str, player_id: str, character_name: str, 
         timestamp_key: log_dict
     })
     return log_dict
+
+
+def log_add_player(moderator_name: str, player_id: str, player_name: str, character_name: str, class_name: str) -> dict:
+    timestamp_key = str(int(datetime.now().timestamp()))
+    add_player_ref = db.reference(f'{logs_path}/add_player')
+    log_dict = {
+        'moderator_name': moderator_name,
+        'player_id': player_id,
+        'player_name': player_name,
+        'character_name': character_name,
+        'class_name': class_name
+    }
+    add_player_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict

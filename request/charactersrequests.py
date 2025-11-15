@@ -225,14 +225,29 @@ def remove_player_session():
 def add_player():
     def add_player_action():
         request_json = request.json
+        player_id = request_json['player_id']
+        player_name = request_json['player_name']
+        character_name = request_json['character_name']
+        class_name = request_json['class_name']
         add_player_data = AddPlayerData(
-            player_id=request_json['player_id'],
-            player_name=request_json['player_name'],
-            character_name=request_json['character_name'],
-            class_name=request_json['class_name']
+            player_id=player_id,
+            player_name=player_name,
+            character_name=character_name,
+            class_name=class_name
         )
         if characters.add_player(add_player_data):
-            return jsonify({'message': 'Player added.'}), 200
+            log_data = logssource.log_add_player(
+                moderator_name=requestutils.extract_moderator_name(),
+                player_id=player_id,
+                player_name=player_name,
+                character_name=character_name,
+                class_name=class_name
+            )
+            print(f'Player added: {log_data}')
+            return jsonify({
+                'message': 'Player added.',
+                'log_data': log_data
+            }), 200
         else:
             return jsonify({'message': 'Player was not added.'}), 418
 
