@@ -195,15 +195,26 @@ def remove_player_session():
     def remove_player_session_action():
         request_json = request.json
         player_id_to_data = dict()
+        player_ids = list()
         for player_data in request_json:
-            player_id_to_data[player_data['player_id']] = AddSessionData(
-                player_id=player_data['player_id'],
+            player_id = player_data['player_id']
+            player_ids.append(player_id)
+            player_id_to_data[player_id] = AddSessionData(
+                player_id=player_id,
                 character_name=player_data['character_name'],
                 class_name=player_data['class_name'],
                 is_dm=player_data['is_dm']
             )
         if characters.remove_session(player_id_to_data):
-            return jsonify({'message': 'Session removed.'}), 200
+            log_data = logssource.log_remove_session(requestutils.extract_moderator_name(), player_id_to_data)
+            socketio.emit('refresh_player_messages', {'player_ids': player_ids})
+            print(f'Session removed: {log_data}')
+            return jsonify(
+                {
+                    'message': 'Session removed.',
+                    'log_data': log_data
+                }
+            ), 200
         else:
             return jsonify({'message': 'Could not remove session.'}), 418
 

@@ -52,6 +52,25 @@ def log_add_session(moderator_name, player_id_to_data: dict[str, AddSessionData]
     return log_dict
 
 
+def log_remove_session(moderator_name, player_id_to_data: dict[str, AddSessionData]) -> dict:
+    remove_session_ref = db.reference(f'{logs_path}/remove_session')
+    log_dict = dict()
+    log_dict['moderator_name'] = moderator_name
+    for player_id in player_id_to_data:
+        data = player_id_to_data[player_id]
+        log_dict[player_id] = {
+            'player_id': data.player_id,
+            'character_name': data.character_name,
+            'class_name': data.class_name,
+            'is_dm': data.is_dm
+        }
+    timestamp_key = str(int(datetime.now().timestamp()))
+    remove_session_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict
+
+
 def log_token_conversion(player_id, conversion_result: TokenConversionResult):
     timestamp_key = str(int(datetime.now().timestamp()))
     token_conversions_ref = db.reference(f'{logs_path}/token_conversions/{player_id}')
