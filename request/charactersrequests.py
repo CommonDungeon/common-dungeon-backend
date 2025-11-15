@@ -196,7 +196,8 @@ def remove_player_session():
         request_json = request.json
         player_id_to_data = dict()
         player_ids = list()
-        for player_data in request_json:
+        players_data = request_json.get('players_data')
+        for player_data in players_data:
             player_id = player_data['player_id']
             player_ids.append(player_id)
             player_id_to_data[player_id] = AddSessionData(
