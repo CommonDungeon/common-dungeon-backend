@@ -40,7 +40,7 @@ def calculate_token_conversion():
 def do_token_conversion():
     def do_token_conversion_action(token):
         request_json = request.json
-        player_id = request_json['player_id']
+        player_id = requestutils.extract_player_id(token)
         from_rarity: Optional[TokenRarity] = token_rarity_from_name(request_json['from_rarity'])
         to_rarity: Optional[TokenRarity] = token_rarity_from_name(request_json['to_rarity'])
         value: int = request_json['value']

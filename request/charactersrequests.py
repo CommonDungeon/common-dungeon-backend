@@ -100,7 +100,7 @@ def delete_player():
 def set_character_max_level():
     def set_character_max_level_action(token):
         request_json = request.json
-        player_id = request_json.get('player_id')
+        player_id = requestutils.extract_player_id(token)
         character_name = request_json.get('character_name')
         max_level = request_json.get('max_level')
         if not player_id or not character_name or not max_level:
