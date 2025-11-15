@@ -104,3 +104,19 @@ def log_arbitrary_token_transaction(
             }
         }
     )
+
+
+def log_add_character(moderator_name: str, player_id: str, character_name: str, character_level: int, classes_data: list) -> dict:
+    timestamp_key = str(int(datetime.now().timestamp()))
+    add_character_ref = db.reference(f'{logs_path}/add_character')
+    log_dict = {
+        'moderator_name': moderator_name,
+        'player_id': player_id,
+        'character_name': character_name,
+        'character_level': character_level,
+        'classes_data': classes_data
+    }
+    add_character_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict

@@ -243,22 +243,37 @@ def add_player():
 def add_character():
     def add_character_action():
         request_json = request.json
+        player_id = request_json['player_id']
+        character_name = request_json['character_name']
+        character_level = request_json['character_level']
+        classes_data_raw = request_json['classes_data']
         add_character_data = AddCharacterData(
-            player_id=request_json['player_id'],
-            character_name=request_json['character_name'],
-            character_level=request_json['character_level'],
+            player_id=player_id,
+            character_name=character_name,
+            character_level=character_level,
             classes_data=list(
                 map(
                     lambda class_data_json: AddCharacterDataClass(
                         class_name=class_data_json['class_name'],
                         class_level=class_data_json['class_level']
                     ),
-                    request_json['classes_data']
+                    classes_data_raw
                 )
             )
         )
         if characters.add_character(add_character_data):
-            return jsonify({'message': 'Character added.'}), 200
+            log_data = logssource.log_add_character(
+                moderator_name=requestutils.extract_moderator_name(),
+                player_id=player_id,
+                character_name=character_name,
+                character_level=character_level,
+                classes_data=classes_data_raw
+            )
+            print(f'Character added: {log_data}')
+            return jsonify({
+                'message': 'Character added.',
+                'log_data': log_data
+            }), 200
         else:
             return jsonify({'message': 'Character was not added.'}), 418
 
