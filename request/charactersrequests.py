@@ -453,3 +453,50 @@ def subtract_arbitrary_tokens():
             ), 417
 
     return requestutils.execute_moderator_request(subtract_arbitrary_tokens_action)
+
+
+@app.route('/add_to_inventory', methods=['POST'])
+def add_to_inventory():
+    def add_to_inventory_action():
+        request_json = request.json
+        player_id = request_json.get('player_id')
+        item_name = request_json.get('item_name')
+        item_rarity = request_json.get('item_rarity')
+        item_rarity_level = request_json.get('item_rarity_level')
+        sellable = request_json.get('sellable', False)
+
+        if not player_id:
+            return jsonify({'message': 'Player ID is required'}), 417
+        if not item_name:
+            return jsonify({'message': 'Item name is required'}), 417
+        if not item_rarity:
+            return jsonify({'message': 'Item rarity is required'}), 417
+        if not item_rarity_level:
+            return jsonify({'message': 'Item rarity level is required'}), 417
+
+        if characters.add_dummy_item_to_inventory(
+            player_id=player_id,
+            item_name=item_name,
+            item_rarity=item_rarity,
+            item_rarity_level=item_rarity_level,
+            sellable=sellable
+        ):
+            log_data = logssource.log_add_to_inventory(
+                moderator_name=requestutils.extract_moderator_name(),
+                player_id=player_id,
+                item_name=item_name,
+                item_rarity=item_rarity,
+                item_rarity_level=item_rarity_level,
+                sellable=sellable
+            )
+            print(f'Item added to inventory: {log_data}')
+            return jsonify({
+                'message': f'Successfully added {item_name} to player {player_id} inventory',
+                'log_data': log_data
+            }), 200
+        else:
+            return jsonify({
+                'message': f'Failed to add {item_name} to player {player_id} inventory'
+            }), 417
+
+    return requestutils.execute_moderator_request(add_to_inventory_action)

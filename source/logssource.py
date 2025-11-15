@@ -136,3 +136,27 @@ def log_add_player(moderator_name: str, player_id: str, player_name: str, charac
         timestamp_key: log_dict
     })
     return log_dict
+
+
+def log_add_to_inventory(
+        moderator_name: str,
+        player_id: str,
+        item_name: str,
+        item_rarity: str,
+        item_rarity_level: str,
+        sellable: bool
+) -> dict:
+    timestamp_key = str(int(datetime.now().timestamp()))
+    add_to_inventory_ref = db.reference(f'{logs_path}/add_to_inventory')
+    log_dict = {
+        'moderator_name': moderator_name,
+        'player_id': player_id,
+        'item_name': item_name,
+        'item_rarity': item_rarity,
+        'item_rarity_level': item_rarity_level,
+        'sellable': sellable
+    }
+    add_to_inventory_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict
