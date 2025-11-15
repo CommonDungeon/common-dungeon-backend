@@ -1,4 +1,5 @@
 from firebase_admin import db
+from typing import Optional
 
 
 global server_role_ids_ref
@@ -21,7 +22,7 @@ def set_role_id(role_name, role_id):
     )
 
 
-def get_role_id(role_name) -> str:
+def get_role_id(role_name) -> Optional[str]:
     data = server_role_ids_ref.get()
     if data is None:
         return None
