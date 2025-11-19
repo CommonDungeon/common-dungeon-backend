@@ -69,7 +69,11 @@ def execute_regular_request(action):
 
 def extract_player_id(token):
     session: Optional[Session] = authorization.get_session(token)
-    return session.player_session_data.player_id if session else request.json['player_id']
+    player_id_key = 'player_id'
+    player_id = request.json[player_id_key] if player_id_key in request.json else None
+    if session and player_id and str(session.player_session_data.player_id) != str(player_id):
+        raise ValueError('Player ID mismatch.')
+    return session.player_session_data.player_id if session else player_id
 
 
 def extract_moderator_name() -> str:

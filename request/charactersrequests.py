@@ -100,7 +100,7 @@ def delete_player():
 def set_character_max_level():
     def set_character_max_level_action(token):
         request_json = request.json
-        player_id = request_json.get('player_id')
+        player_id = requestutils.extract_player_id(token)
         character_name = request_json.get('character_name')
         max_level = request_json.get('max_level')
         if not player_id or not character_name or not max_level:
@@ -195,15 +195,27 @@ def remove_player_session():
     def remove_player_session_action():
         request_json = request.json
         player_id_to_data = dict()
-        for player_data in request_json:
-            player_id_to_data[player_data['player_id']] = AddSessionData(
-                player_id=player_data['player_id'],
+        player_ids = list()
+        players_data = request_json.get('players_data')
+        for player_data in players_data:
+            player_id = player_data['player_id']
+            player_ids.append(player_id)
+            player_id_to_data[player_id] = AddSessionData(
+                player_id=player_id,
                 character_name=player_data['character_name'],
                 class_name=player_data['class_name'],
                 is_dm=player_data['is_dm']
             )
         if characters.remove_session(player_id_to_data):
-            return jsonify({'message': 'Session removed.'}), 200
+            log_data = logssource.log_remove_session(requestutils.extract_moderator_name(), player_id_to_data)
+            socketio.emit('refresh_player_messages', {'player_ids': player_ids})
+            print(f'Session removed: {log_data}')
+            return jsonify(
+                {
+                    'message': 'Session removed.',
+                    'log_data': log_data
+                }
+            ), 200
         else:
             return jsonify({'message': 'Could not remove session.'}), 418
 
@@ -214,14 +226,29 @@ def remove_player_session():
 def add_player():
     def add_player_action():
         request_json = request.json
+        player_id = request_json['player_id']
+        player_name = request_json['player_name']
+        character_name = request_json['character_name']
+        class_name = request_json['class_name']
         add_player_data = AddPlayerData(
-            player_id=request_json['player_id'],
-            player_name=request_json['player_name'],
-            character_name=request_json['character_name'],
-            class_name=request_json['class_name']
+            player_id=player_id,
+            player_name=player_name,
+            character_name=character_name,
+            class_name=class_name
         )
         if characters.add_player(add_player_data):
-            return jsonify({'message': 'Player added.'}), 200
+            log_data = logssource.log_add_player(
+                moderator_name=requestutils.extract_moderator_name(),
+                player_id=player_id,
+                player_name=player_name,
+                character_name=character_name,
+                class_name=class_name
+            )
+            print(f'Player added: {log_data}')
+            return jsonify({
+                'message': 'Player added.',
+                'log_data': log_data
+            }), 200
         else:
             return jsonify({'message': 'Player was not added.'}), 418
 
@@ -232,22 +259,37 @@ def add_player():
 def add_character():
     def add_character_action():
         request_json = request.json
+        player_id = request_json['player_id']
+        character_name = request_json['character_name']
+        character_level = request_json['character_level']
+        classes_data_raw = request_json['classes_data']
         add_character_data = AddCharacterData(
-            player_id=request_json['player_id'],
-            character_name=request_json['character_name'],
-            character_level=request_json['character_level'],
+            player_id=player_id,
+            character_name=character_name,
+            character_level=character_level,
             classes_data=list(
                 map(
                     lambda class_data_json: AddCharacterDataClass(
                         class_name=class_data_json['class_name'],
                         class_level=class_data_json['class_level']
                     ),
-                    request_json['classes_data']
+                    classes_data_raw
                 )
             )
         )
         if characters.add_character(add_character_data):
-            return jsonify({'message': 'Character added.'}), 200
+            log_data = logssource.log_add_character(
+                moderator_name=requestutils.extract_moderator_name(),
+                player_id=player_id,
+                character_name=character_name,
+                character_level=character_level,
+                classes_data=classes_data_raw
+            )
+            print(f'Character added: {log_data}')
+            return jsonify({
+                'message': 'Character added.',
+                'log_data': log_data
+            }), 200
         else:
             return jsonify({'message': 'Character was not added.'}), 418
 
@@ -412,3 +454,50 @@ def subtract_arbitrary_tokens():
             ), 417
 
     return requestutils.execute_moderator_request(subtract_arbitrary_tokens_action)
+
+
+@app.route('/add_to_inventory', methods=['POST'])
+def add_to_inventory():
+    def add_to_inventory_action():
+        request_json = request.json
+        player_id = request_json.get('player_id')
+        item_name = request_json.get('item_name')
+        item_rarity = request_json.get('item_rarity')
+        item_rarity_level = request_json.get('item_rarity_level')
+        sellable = request_json.get('sellable', False)
+
+        if not player_id:
+            return jsonify({'message': 'Player ID is required'}), 417
+        if not item_name:
+            return jsonify({'message': 'Item name is required'}), 417
+        if not item_rarity:
+            return jsonify({'message': 'Item rarity is required'}), 417
+        if not item_rarity_level:
+            return jsonify({'message': 'Item rarity level is required'}), 417
+
+        if characters.add_dummy_item_to_inventory(
+            player_id=player_id,
+            item_name=item_name,
+            item_rarity=item_rarity,
+            item_rarity_level=item_rarity_level,
+            sellable=sellable
+        ):
+            log_data = logssource.log_add_to_inventory(
+                moderator_name=requestutils.extract_moderator_name(),
+                player_id=player_id,
+                item_name=item_name,
+                item_rarity=item_rarity,
+                item_rarity_level=item_rarity_level,
+                sellable=sellable
+            )
+            print(f'Item added to inventory: {log_data}')
+            return jsonify({
+                'message': f'Successfully added {item_name} to player {player_id} inventory',
+                'log_data': log_data
+            }), 200
+        else:
+            return jsonify({
+                'message': f'Failed to add {item_name} to player {player_id} inventory'
+            }), 417
+
+    return requestutils.execute_moderator_request(add_to_inventory_action)

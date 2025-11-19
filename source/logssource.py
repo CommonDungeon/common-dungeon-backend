@@ -52,6 +52,25 @@ def log_add_session(moderator_name, player_id_to_data: dict[str, AddSessionData]
     return log_dict
 
 
+def log_remove_session(moderator_name, player_id_to_data: dict[str, AddSessionData]) -> dict:
+    remove_session_ref = db.reference(f'{logs_path}/remove_session')
+    log_dict = dict()
+    log_dict['moderator_name'] = moderator_name
+    for player_id in player_id_to_data:
+        data = player_id_to_data[player_id]
+        log_dict[player_id] = {
+            'player_id': data.player_id,
+            'character_name': data.character_name,
+            'class_name': data.class_name,
+            'is_dm': data.is_dm
+        }
+    timestamp_key = str(int(datetime.now().timestamp()))
+    remove_session_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict
+
+
 def log_token_conversion(player_id, conversion_result: TokenConversionResult):
     timestamp_key = str(int(datetime.now().timestamp()))
     token_conversions_ref = db.reference(f'{logs_path}/token_conversions/{player_id}')
@@ -85,3 +104,59 @@ def log_arbitrary_token_transaction(
             }
         }
     )
+
+
+def log_add_character(moderator_name: str, player_id: str, character_name: str, character_level: int, classes_data: list) -> dict:
+    timestamp_key = str(int(datetime.now().timestamp()))
+    add_character_ref = db.reference(f'{logs_path}/add_character')
+    log_dict = {
+        'moderator_name': moderator_name,
+        'player_id': player_id,
+        'character_name': character_name,
+        'character_level': character_level,
+        'classes_data': classes_data
+    }
+    add_character_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict
+
+
+def log_add_player(moderator_name: str, player_id: str, player_name: str, character_name: str, class_name: str) -> dict:
+    timestamp_key = str(int(datetime.now().timestamp()))
+    add_player_ref = db.reference(f'{logs_path}/add_player')
+    log_dict = {
+        'moderator_name': moderator_name,
+        'player_id': player_id,
+        'player_name': player_name,
+        'character_name': character_name,
+        'class_name': class_name
+    }
+    add_player_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict
+
+
+def log_add_to_inventory(
+        moderator_name: str,
+        player_id: str,
+        item_name: str,
+        item_rarity: str,
+        item_rarity_level: str,
+        sellable: bool
+) -> dict:
+    timestamp_key = str(int(datetime.now().timestamp()))
+    add_to_inventory_ref = db.reference(f'{logs_path}/add_to_inventory')
+    log_dict = {
+        'moderator_name': moderator_name,
+        'player_id': player_id,
+        'item_name': item_name,
+        'item_rarity': item_rarity,
+        'item_rarity_level': item_rarity_level,
+        'sellable': sellable
+    }
+    add_to_inventory_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict
