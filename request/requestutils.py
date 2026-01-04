@@ -72,7 +72,7 @@ def extract_player_id(token):
     player_id_key = 'player_id'
     player_id = request.json[player_id_key] if player_id_key in request.json else None
     if session and player_id and str(session.player_session_data.player_id) != str(player_id):
-        raise ValueError('Player ID mismatch.')
+        raise ValueError('Player ID mismatch')
     return session.player_session_data.player_id if session else player_id
 
 
