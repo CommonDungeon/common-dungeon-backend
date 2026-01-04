@@ -501,3 +501,35 @@ def add_to_inventory():
             }), 417
 
     return requestutils.execute_moderator_request(add_to_inventory_action)
+
+
+@app.route('/update_character_status', methods=['POST'])
+def update_character_status():
+    def update_character_status_action(token):
+        request_json = request.json
+        if not request_json:
+            return {'message': 'Invalid or missing JSON body'}, 400
+        try:
+            player_id = requestutils.extract_player_id(token)
+        except ValueError as error:
+            return {'message': str(error)}, 401
+        character_name = request_json.get('character_name')
+        if not character_name:
+            return {'message': 'Character name is required'}, 400
+        new_status = request_json.get('new_status')
+        if not new_status:
+            return {'message': 'New status value is required'}, 400
+        try:
+            if characters.update_character_status(
+                player_id=player_id,
+                character_name=character_name,
+                status=new_status.lower()
+            ):
+                return {'message': 'Character status change was successful'}, 200
+            else:
+                return {'message': f"Character status change failed for character='{character_name}', "
+                                   f"new_status='{new_status}'"}, 422
+        except ValueError as error:
+            return {'message': str(error)}, 422
+
+    return requestutils.execute_regular_request(update_character_status_action)
