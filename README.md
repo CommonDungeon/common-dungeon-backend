@@ -1,0 +1,1424 @@
+# Common D&D Backend API Documentation
+
+This document describes all available API endpoints, what they do, request formats, and expected responses.
+
+## Overview
+
+- **Base URL**: `http://localhost:8080` (local) or your deployed server
+- **Authentication**: Discord OAuth2 tokens via `Authorization: Bearer <token>` header
+- **Content-Type**: `application/json` for POST requests
+
+---
+
+## Authentication Levels
+
+| Level | Description |
+|-------|-------------|
+| **Admin** | Full system access |
+| **Moderator** | Admin operations + moderation features |
+| **Regular** | Standard user operations with own data |
+| **Public** | No authentication required |
+
+---
+
+## Common Error Responses
+
+| Status Code | Meaning |
+|-------------|---------|
+| 400 | Bad request (invalid parameters) |
+| 401 | Unauthorized (invalid/missing token) |
+| 404 | Not found |
+| 417 | Missing or invalid required data |
+| 418 | Operation failed |
+| 422 | Unprocessable entity |
+| 498 | Token expired |
+| 500 | Server error |
+
+All error responses follow this format:
+```json
+{
+  "message": "Error description"
+}
+```
+
+---
+
+## Endpoints
+
+### Authentication & User Management
+
+#### `POST /login`
+Initiates Discord OAuth2 login flow.
+
+- **Auth Required**: No
+- **Request**: No body required
+- **Response**: Redirects to Discord authorization
+
+---
+
+#### `GET /auth/discord/callback`
+Discord OAuth2 callback endpoint (called automatically by Discord).
+
+- **Auth Required**: No
+- **Response**: Creates session and stores auth token
+
+---
+
+#### `POST /auth/code`
+Android OAuth flow for mobile authentication.
+
+- **Auth Required**: No
+- **Request Body**:
+```json
+{
+  "code": "authorization_code",
+  "code_verifier": "pkce_verifier",
+  "redirect_uri": "redirect_uri"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "access_token": "token_string"
+}
+```
+- **Error Responses**:
+  - 400: Failed to exchange code or invalid scope
+  - 500: OAuth flow failed
+
+---
+
+#### `GET /api/user`
+Get current authenticated user information.
+
+- **Auth Required**: Yes (any valid token)
+- **Success Response** (200):
+```json
+{
+  "auth_token": "token",
+  "id": "player_id",
+  "username": "discord_username",
+  "global_name": "display_name",
+  "avatar": "avatar_url"
+}
+```
+- **Error Responses**:
+  - 401: No token
+  - 412: User not a registered player
+  - 498: Token expired
+
+---
+
+#### `GET /logout`
+Log out and remove session.
+
+- **Auth Required**: Optional
+- **Success Response** (200):
+```json
+{
+  "message": "Log out successful!"
+}
+```
+
+---
+
+#### `GET /is_admin`
+Check if current user is an admin.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "is_admin": true
+}
+```
+
+---
+
+#### `GET /is_at_least_moderator`
+Check if current user is moderator or higher.
+
+- **Auth Required**: Moderator
+- **Success Response** (200):
+```json
+{
+  "is_at_least_moderator": true
+}
+```
+
+---
+
+### Player Management
+
+#### `GET /get_player`
+Get a specific player's data.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `player_id` (required): Player ID
+  - `include_inventory` (optional): `"true"` or `"false"` (default: `"false"`)
+  - `include_characters` (optional): `"true"` or `"false"` (default: `"false"`)
+- **Success Response** (200): Player object with optional inventory/characters
+- **Error Response**: 417 - Player not found
+
+---
+
+#### `GET /get_players`
+Get multiple players' data.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `player_ids` (required): List of player IDs
+  - `include_inventory` (optional): `"true"` or `"false"` (default: `"true"`)
+  - `include_characters` (optional): `"true"` or `"false"` (default: `"true"`)
+- **Success Response** (200): Array of player objects
+
+---
+
+#### `GET /get_all_players`
+Get all players.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `include_inventory` (optional): `"true"` or `"false"` (default: `"false"`)
+  - `include_characters` (optional): `"true"` or `"false"` (default: `"false"`)
+- **Success Response** (200): Array of all player objects
+
+---
+
+#### `GET /get_active_players`
+Get all active players (status = Active).
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `include_inventory` (optional): `"true"` or `"false"` (default: `"false"`)
+  - `include_characters` (optional): `"true"` or `"false"` (default: `"false"`)
+- **Success Response** (200): Array of active player objects
+
+---
+
+#### `GET /get_own_player_data`
+Get current authenticated player's own data.
+
+- **Auth Required**: Yes (Discord token)
+- **Query Parameters**:
+  - `include_inventory` (optional): `"true"` or `"false"` (default: `"false"`)
+  - `include_characters` (optional): `"true"` or `"false"` (default: `"false"`)
+- **Success Response** (200): Player object with `player_id`
+- **Error Response**: 401 - Invalid token or session not found
+
+---
+
+#### `POST /add_player`
+Add a new player.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "player_name": "name",
+  "character_name": "character",
+  "class_name": "class"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Player added.",
+  "log_data": {...}
+}
+```
+- **Error Response**: 418 - Player not added
+
+---
+
+#### `POST /delete_player`
+Delete a player.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Player 'id' deleted successfully."
+}
+```
+- **Error Response**: 417 - Player ID not provided
+
+---
+
+#### `POST /update_in_players`
+Bulk update multiple players.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "players_data": [...]
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Players updated successfully."
+}
+```
+- **Error Response**: 417 - Players data not provided
+
+---
+
+#### `POST /change_player_role`
+Change a player's role.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "player_role": "Regular|Moderator|Admin"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Player role was changed."
+}
+```
+- **Error Response**: 418 - Role change failed
+
+---
+
+#### `POST /change_player_status`
+Change player status.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "player_status": "Active|Inactive|Banned"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Player status was changed."
+}
+```
+- **Error Response**: 418 - Status change failed
+
+---
+
+### Character Management
+
+#### `POST /add_player_session`
+Add players to current game session.
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "players_data": [
+    {
+      "player_id": "id",
+      "character_name": "name",
+      "class_name": "class",
+      "is_dm": false
+    }
+  ]
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Session added.",
+  "log_data": {...}
+}
+```
+- **WebSocket Event**: Emits `refresh_player_messages`
+
+---
+
+#### `POST /remove_player_session`
+Remove players from session.
+
+- **Auth Required**: Admin
+- **Request Body**: Same structure as `add_player_session`
+- **Success Response** (200): Session removed with log data
+- **WebSocket Event**: Emits `refresh_player_messages`
+
+---
+
+#### `POST /add_character`
+Add a new character to a player.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "character_name": "name",
+  "character_level": 1,
+  "classes_data": [
+    {
+      "class_name": "Wizard",
+      "class_level": 3
+    }
+  ]
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Character added.",
+  "log_data": {...}
+}
+```
+- **Error Response**: 418 - Character not added
+
+---
+
+#### `POST /delete_character`
+Delete a character.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "character_name": "name"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Character deleted."
+}
+```
+- **Error Response**: 418 - Character not deleted
+
+---
+
+#### `POST /change_character_name`
+Rename a character.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "old_character_name": "old_name",
+  "new_character_name": "new_name"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Character name changed."
+}
+```
+- **Error Response**: 418 - Name change failed
+
+---
+
+#### `POST /swap_character_class_levels`
+Swap class levels between two classes.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "character_name": "name",
+  "class_to_remove_from": "class1",
+  "class_to_add_to": "class2"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Character class levels swapped."
+}
+```
+- **Error Response**: 418 - Swap failed
+
+---
+
+#### `POST /set_character_max_level`
+Set max level for a character.
+
+- **Auth Required**: Regular (uses player_id from token)
+- **Request Body**:
+```json
+{
+  "character_name": "name",
+  "max_level": 20
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Successfully set the max level..."
+}
+```
+- **Error Responses**:
+  - 417: Missing data
+  - 418: Operation failed
+
+---
+
+#### `POST /update_character_status`
+Update character status.
+
+- **Auth Required**: Regular
+- **Request Body**:
+```json
+{
+  "character_name": "name",
+  "new_status": "status_value"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Character status change was successful"
+}
+```
+- **Error Responses**:
+  - 400: Invalid JSON or missing fields
+  - 401: Player ID extraction failed
+  - 422: Status change failed
+
+---
+
+### Inventory & Items
+
+#### `POST /add_to_inventory`
+Add item to player inventory (manual admin operation).
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "item_name": "name",
+  "item_rarity": "rarity",
+  "item_rarity_level": "level",
+  "sellable": false
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Successfully added item_name to player id inventory",
+  "log_data": {...}
+}
+```
+- **Error Response**: 417 - Missing required fields or operation failed
+
+---
+
+#### `POST /sell_item_from_inventory`
+Sell/refund item from player inventory.
+
+- **Auth Required**: Regular
+- **Request Body**:
+```json
+{
+  "item_index": 0
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Item sold."
+}
+```
+- **Error Response**: 418 - Could not sell item
+
+---
+
+#### `POST /delete_item_from_inventory`
+Delete item from inventory (no refund).
+
+- **Auth Required**: Regular
+- **Request Body**:
+```json
+{
+  "item_index": 0
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Item deleted."
+}
+```
+- **Error Response**: 418 - Could not delete item
+
+---
+
+#### `POST /sell_item_by_rarity`
+Sell item by rarity (moderator operation).
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "rarity": "Common|Uncommon|Rare|VeryRare|Legendary",
+  "rarity_level": "level"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Item sold."
+}
+```
+- **Error Response**: 418 - Could not sell item
+
+---
+
+#### `GET /get_all_items`
+Get all items in system.
+
+- **Auth Required**: Regular
+- **Success Response** (200): Array of item objects
+
+---
+
+#### `GET /get_all_minor_items`
+Get all minor rarity items.
+
+- **Auth Required**: Regular
+- **Success Response** (200): Array of minor items
+
+---
+
+#### `GET /get_all_major_items`
+Get all major rarity items.
+
+- **Auth Required**: Regular
+- **Success Response** (200): Array of major items
+
+---
+
+#### `GET /get_all_static_shop_items`
+Get all static shop items.
+
+- **Auth Required**: Regular
+- **Success Response** (200): Array of static shop items
+
+---
+
+### Shops
+
+#### `GET /static_shop_items`
+Get static shop items with token prices.
+
+- **Auth Required**: Regular
+- **Success Response** (200): Array of items with `price_in_tokens` calculated
+
+---
+
+#### `POST /buy_static_shop_item`
+Buy item from static shop.
+
+- **Auth Required**: Regular
+- **Request Body**:
+```json
+{
+  "item_name": "name"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "item_name bought successfully."
+}
+```
+- **Error Response**: 417 - Item could not be sold
+
+---
+
+#### `GET /get_magic_shop_items`
+Get current magic shop items.
+
+- **Auth Required**: Regular
+- **Success Response** (200): Array of magic shop items
+
+---
+
+#### `GET /get_magic_shop_last_date`
+Get when magic shop was last updated.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "magic_shop_last_date": "timestamp_or_-1"
+}
+```
+
+---
+
+#### `POST /set_in_magic_shop`
+Update magic shop items.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "items": [...]
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Magic shop items updated."
+}
+```
+- **Error Response**: 417 - Items not provided
+
+---
+
+### Tokens (Currency)
+
+#### `POST /add_arbitrary_tokens`
+Add tokens to player (moderator operation).
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "quantity": 100,
+  "token_rarity": "Common|Uncommon|Rare|VeryRare|Legendary"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Successfully added quantity rarity tokens to player id"
+}
+```
+- **Error Response**: 417 - Invalid rarity, quantity, or player ID
+
+---
+
+#### `POST /subtract_arbitrary_tokens`
+Subtract tokens from player.
+
+- **Auth Required**: Moderator
+- **Request Body**: Same as `add_arbitrary_tokens`
+- **Success Response** (200):
+```json
+{
+  "message": "Successfully subtracted quantity rarity tokens from player id"
+}
+```
+- **Error Response**: 417 - Invalid parameters
+
+---
+
+#### `GET /calculate_token_conversion`
+Calculate token conversion rates.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `from_rarity`: Source rarity
+  - `to_rarity`: Target rarity
+  - `value`: Amount to convert
+- **Success Response** (200):
+```json
+{
+  "subtracted": 100,
+  "added": 50
+}
+```
+- **Error Response**: 417 - Invalid arguments
+
+---
+
+#### `POST /do_token_conversion`
+Perform token conversion for player.
+
+- **Auth Required**: Regular
+- **Request Body**:
+```json
+{
+  "from_rarity": "Common",
+  "to_rarity": "Uncommon",
+  "value": 100
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Tokens converted successfully."
+}
+```
+- **Error Response**: 417 - Not enough tokens or invalid arguments
+
+---
+
+#### `POST /add_missing_bundles`
+Add missing token bundles to player.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Missing token bundles added successfully."
+}
+```
+- **Error Response**: 417 - Player ID not provided
+
+---
+
+### Logging
+
+#### `GET /get_all_session_logs`
+Get all session logs.
+
+- **Auth Required**: Regular
+- **Success Response** (200): Array of session log objects
+
+---
+
+#### `GET /get_session_logs_range`
+Get session logs within timestamp range.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `start` (required): Start timestamp (unix)
+  - `end` (required): End timestamp (unix)
+- **Success Response** (200): Array of logs in range
+- **Error Responses**:
+  - 400: Invalid timestamps
+  - 417: Missing required parameters
+
+---
+
+### Posts & Roles Permissions
+
+#### `GET /get_posts`
+Get posts for a section.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `post_section_id` (required): Section ID
+- **Success Response** (200): Post data object
+- **Error Responses**:
+  - 404: Post section not found
+  - 417: `post_section_id` not provided
+
+---
+
+#### `GET /get_all_posts`
+Get all posts.
+
+- **Auth Required**: Regular
+- **Success Response** (200): All posts object
+
+---
+
+#### `POST /update_in_posts`
+Update post data.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "posts_data": {...}
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Posts updated successfully."
+}
+```
+- **Error Response**: 417 - Posts data not provided
+
+---
+
+#### `GET /get_permitted_roles`
+Get roles permitted for an action.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `action_name` (required): Action name
+- **Success Response** (200): Permitted roles data
+- **Error Responses**:
+  - 404: Action not found
+  - 417: `action_name` not provided
+
+---
+
+#### `POST /update_permitted_roles`
+Update which roles can perform an action.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "action_name": "name",
+  "roles": [...]
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Permitted roles updated successfully."
+}
+```
+- **Error Response**: 417 - Missing `action_name` or `roles`
+
+---
+
+### Role Management
+
+#### `POST /set_role_id`
+Set Discord role ID for role name.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "role_name": "Moderator",
+  "role_id": "discord_role_id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Role ID was set."
+}
+```
+
+---
+
+#### `GET /get_role_id`
+Get Discord role ID for role name.
+
+- **Auth Required**: Admin
+- **Query Parameters**:
+  - `role_name` (required): Role name
+- **Success Response** (200):
+```json
+{
+  "role_id": "discord_role_id"
+}
+```
+- **Error Response**: 404 - Role not found
+
+---
+
+#### `POST /delete_role_id`
+Delete Discord role ID mapping.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "role_name": "role_name"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Role ID was deleted."
+}
+```
+
+---
+
+### Channels & Message IDs
+
+#### `POST /initialize_shop_channel`
+Initialize shop Discord channel.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "channel_id": "id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Initialized shop channel."
+}
+```
+
+---
+
+#### `POST /initialize_characters_channel`
+Initialize characters channel.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "channel_id": "id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Initialized characters channel."
+}
+```
+
+---
+
+#### `POST /initialize_characters_forum_channel`
+Initialize characters forum channel.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "channel_id": "id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Initialized characters forum channel."
+}
+```
+
+---
+
+#### `POST /initialize_static_shop_channel`
+Initialize static shop channel.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "channel_id": "id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Initialized static shop channel."
+}
+```
+
+---
+
+#### `GET /get_shop_channel_id`
+Get shop channel ID.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "channel_id": "id"
+}
+```
+
+---
+
+#### `GET /get_characters_info_channel_id`
+Get characters info channel ID.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "channel_id": "id"
+}
+```
+
+---
+
+#### `GET /get_characters_forum_channel_id`
+Get characters forum channel ID.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "channel_id": "id"
+}
+```
+
+---
+
+#### `GET /get_static_shop_channel_id`
+Get static shop channel ID.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "channel_id": "id"
+}
+```
+
+---
+
+#### `POST /set_player_message_id`
+Set Discord message ID for player.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id",
+  "message_id": "msg_id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Player message ID was set."
+}
+```
+
+---
+
+#### `GET /get_player_message_id`
+Get player's Discord message ID.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message_id": "msg_id"
+}
+```
+
+---
+
+#### `POST /delete_player_message_id`
+Delete player message ID mapping.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_id": "id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Player message ID was deleted."
+}
+```
+
+---
+
+#### `POST /set_shop_message_id`
+Set shop message ID.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "message_id": "msg_id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Shop message ID was set."
+}
+```
+
+---
+
+#### `GET /get_shop_message_id`
+Get shop message ID.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "message_id": "msg_id"
+}
+```
+
+---
+
+### Console Settings
+
+#### `POST /set_inventory_console_message_id`
+Set inventory console message/channel ID.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "message_id": "msg_id",
+  "channel_id": "ch_id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Inventory console message ID set."
+}
+```
+
+---
+
+#### `GET /get_inventory_console_message_id`
+Get inventory console message ID.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "message_id": "msg_id"
+}
+```
+
+---
+
+#### `GET /get_inventory_console_channel_id`
+Get inventory console channel ID.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "channel_id": "ch_id"
+}
+```
+
+---
+
+#### `POST /set_reserved_items_console_message_id`
+Set reserved items console message/channel ID.
+
+- **Auth Required**: Admin
+- **Request Body**: Same as inventory console
+
+---
+
+#### `GET /get_reserved_items_console_message_id`
+Get reserved items console message ID.
+
+- **Auth Required**: Admin
+
+---
+
+#### `GET /get_reserved_items_console_channel_id`
+Get reserved items console channel ID.
+
+- **Auth Required**: Admin
+
+---
+
+#### `POST /set_shop_generate_console_message_id`
+Set shop generate console message/channel ID.
+
+- **Auth Required**: Admin
+
+---
+
+#### `GET /get_shop_generate_console_message_id`
+Get shop generate console message ID.
+
+- **Auth Required**: Admin
+
+---
+
+#### `GET /get_shop_generate_console_channel_id`
+Get shop generate console channel ID.
+
+- **Auth Required**: Admin
+
+---
+
+#### `POST /set_character_status_console_message_id`
+Set character status console message/channel ID.
+
+- **Auth Required**: Admin
+
+---
+
+#### `GET /get_character_status_console_message_id`
+Get character status console message ID.
+
+- **Auth Required**: Admin
+
+---
+
+#### `GET /get_character_status_console_channel_id`
+Get character status console channel ID.
+
+- **Auth Required**: Admin
+
+---
+
+### Static Shop Management
+
+#### `GET /get_static_shop_item`
+Get specific static shop item by ID.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `item_id` (required): Item ID
+- **Success Response** (200): Static shop item object
+- **Error Responses**:
+  - 404: Item not found
+  - 417: `item_id` not provided
+
+---
+
+#### `POST /update_in_static_shop`
+Update static shop items.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "static_shop_data": {...}
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Static updated successfully."
+}
+```
+- **Error Response**: 417 - Static shop data not provided
+
+---
+
+### Date/Time Utilities
+
+#### `GET /convert_real_date_to_in_game_date`
+Convert real world date to in-game calendar date.
+
+- **Auth Required**: Regular
+- **Query Parameters** (all optional, defaults to current time):
+  - `year`: Year
+  - `month`: Month (1-12)
+  - `day`: Day (1-31)
+  - `hour`: Hour (0-23)
+  - `minute`: Minute (0-59)
+  - `second`: Second (0-59)
+- **Success Response** (200):
+```json
+{
+  "year": "ab_year",
+  "month": "ab_month",
+  "day": "ab_day",
+  "hour": "ab_hour",
+  "minute": "ab_minute",
+  "second": "ab_second"
+}
+```
+
+---
+
+### Testing
+
+#### `GET /test_bot_communication`
+Test bot communication (health check).
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "message": "Success"
+}
+```
+
+---
+
+#### `GET /test_bot_update`
+Test WebSocket update broadcast.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "status": "Update broadcasted to WebSocket clients"
+}
+```
+- **WebSocket Event**: Broadcasts `test_update_event` with test message
+
+---
+
+### Home
+
+#### `GET /`
+Homepage.
+
+- **Auth Required**: No
+- **Response**: Renders index.html template
+
+---
+
+## WebSocket Events
+
+The server emits these WebSocket events:
+
+| Event | Description | Data |
+|-------|-------------|------|
+| `refresh_player_messages` | Emitted when session changes | `{"player_ids": ["id1", "id2"]}` |
+| `test_update_event` | Test event for debugging | Test message |
+
+---
+
+## Enum Values
+
+### PlayerRole
+| Value | Name |
+|-------|------|
+| 1 | Regular |
+| 2 | Moderator |
+| 3 | Admin |
+
+### PlayerStatus
+| Value | Name |
+|-------|------|
+| 1 | Banned |
+| 2 | Inactive |
+| 3 | Active |
+
+### TokenRarity
+| Value | Name |
+|-------|------|
+| 1 | Common |
+| 2 | Uncommon |
+| 3 | Rare |
+| 4 | VeryRare |
+| 5 | Legendary |
+
+---
+
+## Rate Limiting
+
+- **Regular users**: 600 requests per hour
+- **Bot (with bot_secret)**: 5000 requests per hour
