@@ -1,11 +1,12 @@
 from model.inventoryitem import InventoryItem
 from model.rarity import Rarity
+from typing import Optional
 
 
 class ShopItem(InventoryItem):
     def __init__(self, name: str, description: str, price: str, rarity: Rarity, attunement: bool, consumable: bool,
                  official: bool, banned: bool, always_available: bool, quantity: int, index: int, sold: bool,
-                 sellable: bool):
+                 sellable: bool, variants: Optional[list[str]] = None):
         super().__init__(
             name=name,
             description=description,
@@ -18,6 +19,7 @@ class ShopItem(InventoryItem):
             always_available=always_available,
             quantity=quantity,
             index=index,
-            sellable=sellable
+            sellable=sellable,
+            variants=variants
         )
         self.sold: bool = sold
