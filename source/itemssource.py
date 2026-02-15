@@ -393,24 +393,38 @@ excluded_item_names = [
     "Sickle +1", "Sickle +2", "Sickle +3",
     "Spear +1", "Spear +2", "Spear +3",
     "Warhammer +1", "Warhammer +2", "Warhammer +3",
+    "Dagger +1", "Dagger +2", "Dagger +3",
+    "Greataxe +1", "Greataxe +2", "Greataxe +3",
+    "Javelin +1", "Javelin +2", "Javelin +3",
+    "Light Hammer +1", "Light Hammer +2", "Light Hammer +3",
+    "Scimitar +1", "Scimitar +2", "Scimitar +3",
+    "Trident +1", "Trident +2", "Trident +3",
+    "War Pick +1", "War Pick +2", "War Pick +3",
     "Whip +1", "Whip +2", "Whip +3",
-    
+
     # Ranged Weapons
     "Blowgun +1", "Blowgun +2", "Blowgun +3",
     "Crossbow, hand +1", "Crossbow, hand +2", "Crossbow, hand +3",
     "Crossbow, heavy +1", "Crossbow, heavy +2", "Crossbow, heavy +3",
     "Crossbow, light +1", "Crossbow, light +2", "Crossbow, light +3",
     "Shortbow +1", "Shortbow +2", "Shortbow +3",
+    "Longbow +1", "Longbow +2", "Longbow +3",
     "Sling +1", "Sling +2", "Sling +3",
-    
+
     # ===== BASIC +X ARMOR =====
     # Simple AC bonuses without unique properties
+    "Breastplate Armor +1", "Breastplate Armor +2", "Breastplate Armor +3",
     "Chain Mail Armor +1", "Chain Mail Armor +2", "Chain Mail Armor +3",
     "Chain Shirt Armor +1", "Chain Shirt Armor +2", "Chain Shirt Armor +3",
+    "Half Plate Armor +1", "Half Plate Armor +2", "Half Plate Armor +3",
     "Hide Armor +1", "Hide Armor +2", "Hide Armor +3",
+    "Leather Armor +1", "Leather Armor +2", "Leather Armor +3",
     "Padded Armor +1", "Padded Armor +2", "Padded Armor +3",
+    "Plate Armor +1", "Plate Armor +2", "Plate Armor +3",
     "Ring Mail Armor +1", "Ring Mail Armor +2", "Ring Mail Armor +3",
+    "Scale Mail Armor +1", "Scale Mail Armor +2", "Scale Mail Armor +3",
     "Splint Armor +1", "Splint Armor +2", "Splint Armor +3",
+    "Studded Leather Armor +1", "Studded Leather Armor +2", "Studded Leather Armor +3",
     
     # ===== RESISTANCE ARMOR =====
     # Single damage type resistance (basic elemental protection)
@@ -424,6 +438,18 @@ excluded_item_names = [
     "Armor of Psychic Resistance",
     "Armor of Radiant Resistance",
     "Armor of Thunder Resistance"
+]
+
+armor_type_names = [
+    "Padded Armor", "Leather Armor", "Studded Leather Armor",
+    "Hide Armor", "Chain Shirt Armor", "Scale Mail Armor",
+    "Breastplate Armor", "Half Plate Armor",
+    "Ring Mail Armor", "Chain Mail Armor", "Splint Armor", "Plate Armor"
+]
+
+resistance_type_names = [
+    "Acid", "Cold", "Fire", "Force", "Lightning",
+    "Necrotic", "Poison", "Psychic", "Radiant", "Thunder"
 ]
 
 
@@ -569,7 +595,7 @@ def manually_inserted_items() -> list[dict]:
             official=True,
             banned=False,
             always_available=False,
-            variants=[name for name in excluded_item_names if name.startswith("Armor of") and name.endswith("Resistance")]
+            variants=[f"{armor} of {res} Resistance" for armor in armor_type_names for res in resistance_type_names]
         ),
         create_item(
             name="Potion of Resistance",
@@ -610,7 +636,7 @@ def create_item(
         always_available: bool,
         variants: list[str] = None
 ) -> dict:
-    item = {
+    item: dict = {
         ITEM_FIELD_NAME: name,
         ITEM_FIELD_DESCRIPTION: description,
         ITEM_FIELD_PRICE: price,
