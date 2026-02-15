@@ -440,7 +440,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+1") and "Armor" not in name]
         ),
         create_item(
             name="+2 Weapon",
@@ -452,7 +453,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+2") and "Armor" not in name]
         ),
         create_item(
             name="+3 Weapon",
@@ -464,7 +466,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+3") and "Armor" not in name]
         ),
         create_item(
             name="+1 Armor",
@@ -476,7 +479,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+1") and "Armor" in name]
         ),
         create_item(
             name="+2 Armor",
@@ -488,7 +492,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+2") and "Armor" in name]
         ),
         create_item(
             name="+3 Armor",
@@ -500,7 +505,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+3") and "Armor" in name]
         ),
         create_item(
             name="+1 Shield",
@@ -562,7 +568,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=False
+            always_available=False,
+            variants=[name for name in excluded_item_names if name.startswith("Armor of") and name.endswith("Resistance")]
         ),
         create_item(
             name="Potion of Resistance",
@@ -600,9 +607,10 @@ def create_item(
         consumable: bool,
         official: bool,
         banned: bool,
-        always_available: bool
+        always_available: bool,
+        variants: list[str] = None
 ) -> dict:
-    return {
+    item = {
         ITEM_FIELD_NAME: name,
         ITEM_FIELD_DESCRIPTION: description,
         ITEM_FIELD_PRICE: price,
@@ -614,3 +622,6 @@ def create_item(
         ITEM_FIELD_BANNED: banned,
         ITEM_FIELD_ALWAYS_AVAILABLE: always_available
     }
+    if variants is not None:
+        item[ITEM_FIELD_VARIANTS] = variants
+    return item
