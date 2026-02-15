@@ -42,6 +42,29 @@ def get_all_major_items():
     )
 
 
+def add_fields_to_items(fields: dict, item_names: list[str] = None):
+    """
+    Adds fields with assigned values to items in all_items2 without reinitializing.
+    If item_names is provided, only those items are updated. Otherwise, all items are updated.
+    Usage:
+        add_fields_to_items({"new_field": "default_value"})
+        add_fields_to_items({"new_field": "default_value"}, ["Bag of Holding", "Cloak of Protection"])
+    """
+    all_items = items_ref_2.get()
+    if not all_items:
+        return
+    updates = {}
+    if item_names:
+        target_keys = [key for key in all_items if any(name in key for name in item_names)]
+    else:
+        target_keys = list(all_items.keys())
+    for item_key in target_keys:
+        for field, value in fields.items():
+            updates[f"{item_key}/{field}"] = value
+    if updates:
+        items_ref_2.update(updates)
+
+
 # All of bellow's script is used to initialize the items in the database.
 def mix_all_items_and_all_items_2():
     items: list = items_ref.get()
@@ -131,7 +154,7 @@ def append_new_item(new_items: list, item):
             "description": description_from_entries(item[field_entries]) if field_entries in item
             else "*missing description*",
             "consumable": translated_item_name in consumable_items,
-            "always_available": False
+            "always_available": is_always_available(translated_item_name)
         })
 
 
@@ -142,6 +165,10 @@ def extract_rarity_level(item, translated_item_name) -> str:
 
 def should_be_minor(item_name) -> bool:
     return any(partial_name in item_name for partial_name in partial_names_of_items_to_be_made_minor)
+
+
+def is_always_available(item_name) -> bool:
+    return any(partial_name in item_name for partial_name in always_available_partial_item_names)
 
 
 def description_from_entries(entries: list[str, dict]) -> str:
@@ -205,6 +232,17 @@ partial_names_of_items_to_be_made_minor = [
 
 banned_items = [
     'Deck of Wonder'
+]
+
+always_available_partial_item_names = [
+    "Rod of the Pact Keeper",
+    "Rhythm-Maker's Drum",
+    "Moon Sickle",
+    "Dragonhide Belt",
+    "Bloodwell Vial",
+    "Arcane Grimoire",
+    "Amulet of the Devout",
+    "All-Purpose Tool"
 ]
 
 consumable_items = [
