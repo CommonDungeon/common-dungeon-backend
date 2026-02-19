@@ -42,6 +42,35 @@ def get_all_major_items():
     )
 
 
+def add_item(
+        name: str,
+        description: str,
+        price: str,
+        rarity: str,
+        rarity_level: str,
+        attunement: bool,
+        consumable: bool,
+        official: bool,
+        banned: bool,
+        always_available: bool,
+        variants: list[str] = None
+):
+    item = create_item(
+        name=name,
+        description=description,
+        price=price,
+        rarity=rarity,
+        rarity_level=rarity_level,
+        attunement=attunement,
+        consumable=consumable,
+        official=official,
+        banned=banned,
+        always_available=always_available,
+        variants=variants
+    )
+    items_ref_2.child(name).set(item)
+
+
 def add_fields_to_items(fields: dict, item_names: list[str] = None):
     """
     Adds fields with assigned values to items in all_items2 without reinitializing.
@@ -619,6 +648,19 @@ def manually_inserted_items() -> list[dict]:
             official=True,
             banned=False,
             always_available=False
+        ),
+        create_item(
+            name="Armor of Gleaming",
+            description="This armor never gets dirty.",
+            price="50 gp",
+            rarity=init_COMMON,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True,
+            variants=[f"{armor} of Gleaming" for armor in armor_type_names]
         ),
     ]
 
