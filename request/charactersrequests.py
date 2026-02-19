@@ -156,6 +156,21 @@ def get_own_player_data():
     return jsonify({'message': 'Invalid token.'}), 401
 
 
+@app.route('/get_own_characters')
+@cross_origin(supports_credentials=True, origins=["http://localhost:3000", "https://commondnd.com"])
+def get_own_characters():
+    token = requestutils.extract_token()
+    if token and requestutils.check_token(token):
+        session: Optional[Session] = authorization.get_session(token)
+        if session:
+            player_id = session.player_session_data.player_id
+            characters_data = playerssource.get_player_characters(player_id)
+            return jsonify(characters_data), 200
+        else:
+            return jsonify({'message': 'Session not found.'}), 401
+    return jsonify({'message': 'Invalid token.'}), 401
+
+
 @app.route('/add_player_session', methods=['POST'])
 def add_player_session():
     def add_player_session_action():
