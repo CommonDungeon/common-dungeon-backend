@@ -55,6 +55,12 @@ def get_static_shop_item_by_name(item_name: str) -> Optional[Item]:
     return None
 
 
+def invalidate_item_caches():
+    global cached_minor_items, cached_static_shop_items
+    cached_minor_items = None
+    cached_static_shop_items = None
+
+
 def map_item_data_to_item_list(items_data: list) -> list[Item]:
     return list(map(lambda item: map_item_data_to_item(item), items_data))
 
@@ -72,5 +78,6 @@ def map_item_data_to_item(item) -> Item:
         consumable=False if ITEM_FIELD_CONSUMABLE not in item else item[ITEM_FIELD_CONSUMABLE],
         official=False if ITEM_FIELD_OFFICIAL not in item else item[ITEM_FIELD_OFFICIAL],
         banned=False if ITEM_FIELD_BANNED not in item else item[ITEM_FIELD_BANNED],
-        always_available=False if ITEM_FIELD_ALWAYS_AVAILABLE not in item else item[ITEM_FIELD_ALWAYS_AVAILABLE]
+        always_available=False if ITEM_FIELD_ALWAYS_AVAILABLE not in item else item[ITEM_FIELD_ALWAYS_AVAILABLE],
+        variants=None if ITEM_FIELD_VARIANTS not in item else item[ITEM_FIELD_VARIANTS]
     )

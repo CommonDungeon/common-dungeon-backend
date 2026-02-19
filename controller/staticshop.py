@@ -6,7 +6,7 @@ from util import utils
 from controller import characters
 
 
-def item_to_shop_item(item: Item) -> ShopItem:
+def item_to_shop_item(item: Item, variant: str = None) -> ShopItem:
     return ShopItem(
             name=item.name,
             description=item.description,
@@ -17,10 +17,12 @@ def item_to_shop_item(item: Item) -> ShopItem:
             official=item.official,
             banned=item.banned,
             always_available=item.always_available,
+            variants=item.variants,
             quantity=utils.infinite_quantity,
             index=0,
             sold=False,
-            sellable=True
+            sellable=True,
+            variant=variant
     )
 
 

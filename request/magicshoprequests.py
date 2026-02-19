@@ -37,8 +37,9 @@ def buy_static_shop_item():
     def buy_static_shop_item_action(token):
         player_id = requestutils.extract_player_id(token)
         item_name = request.json['item_name']
+        variant = request.json.get('variant')
         item = itemsprovider.get_static_shop_item_by_name(item_name)
-        if staticshop.sell_item(player_id, staticshop.item_to_shop_item(item)):
+        if staticshop.sell_item(player_id, staticshop.item_to_shop_item(item, variant=variant)):
             return jsonify({'message': f'{item_name} bought successfully.'}), 200
         return jsonify({'message': f'{item_name} could not be sold.'}), 417
 

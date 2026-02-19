@@ -30,6 +30,7 @@ def generate_new_magic_shop(character_levels_csv: str) -> str:
             official=magic_item.official,
             banned=magic_item.banned,
             always_available=magic_item.always_available,
+            variants=magic_item.variants,
             quantity=infinite_quantity,
             index=counter,
             sold=False,
@@ -162,6 +163,7 @@ def sell_item_general(player_id, item: Item) -> bool:
             official=item.official,
             banned=item.banned,
             always_available=item.always_available,
+            variants=item.variants,
             quantity=1,
             index=-1,  # Expected to be set by the item adding function
             price="no price set",

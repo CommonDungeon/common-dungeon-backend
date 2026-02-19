@@ -42,6 +42,29 @@ def get_all_major_items():
     )
 
 
+def add_fields_to_items(fields: dict, item_names: list[str] = None):
+    """
+    Adds fields with assigned values to items in all_items2 without reinitializing.
+    If item_names is provided, only those items are updated. Otherwise, all items are updated.
+    Usage:
+        add_fields_to_items({"new_field": "default_value"})
+        add_fields_to_items({"new_field": "default_value"}, ["Bag of Holding", "Cloak of Protection"])
+    """
+    all_items = items_ref_2.get()
+    if not all_items:
+        return
+    updates = {}
+    if item_names:
+        target_keys = [key for key in all_items if any(name in key for name in item_names)]
+    else:
+        target_keys = list(all_items.keys())
+    for item_key in target_keys:
+        for field, value in fields.items():
+            updates[f"{item_key}/{field}"] = value
+    if updates:
+        items_ref_2.update(updates)
+
+
 # All of bellow's script is used to initialize the items in the database.
 def mix_all_items_and_all_items_2():
     items: list = items_ref.get()
@@ -131,7 +154,7 @@ def append_new_item(new_items: list, item):
             "description": description_from_entries(item[field_entries]) if field_entries in item
             else "*missing description*",
             "consumable": translated_item_name in consumable_items,
-            "always_available": False
+            "always_available": is_always_available(translated_item_name)
         })
 
 
@@ -142,6 +165,10 @@ def extract_rarity_level(item, translated_item_name) -> str:
 
 def should_be_minor(item_name) -> bool:
     return any(partial_name in item_name for partial_name in partial_names_of_items_to_be_made_minor)
+
+
+def is_always_available(item_name) -> bool:
+    return any(partial_name in item_name for partial_name in always_available_partial_item_names)
 
 
 def description_from_entries(entries: list[str, dict]) -> str:
@@ -205,6 +232,17 @@ partial_names_of_items_to_be_made_minor = [
 
 banned_items = [
     'Deck of Wonder'
+]
+
+always_available_partial_item_names = [
+    "Rod of the Pact Keeper",
+    "Rhythm-Maker's Drum",
+    "Moon Sickle",
+    "Dragonhide Belt",
+    "Bloodwell Vial",
+    "Arcane Grimoire",
+    "Amulet of the Devout",
+    "All-Purpose Tool"
 ]
 
 consumable_items = [
@@ -355,24 +393,38 @@ excluded_item_names = [
     "Sickle +1", "Sickle +2", "Sickle +3",
     "Spear +1", "Spear +2", "Spear +3",
     "Warhammer +1", "Warhammer +2", "Warhammer +3",
+    "Dagger +1", "Dagger +2", "Dagger +3",
+    "Greataxe +1", "Greataxe +2", "Greataxe +3",
+    "Javelin +1", "Javelin +2", "Javelin +3",
+    "Light Hammer +1", "Light Hammer +2", "Light Hammer +3",
+    "Scimitar +1", "Scimitar +2", "Scimitar +3",
+    "Trident +1", "Trident +2", "Trident +3",
+    "War Pick +1", "War Pick +2", "War Pick +3",
     "Whip +1", "Whip +2", "Whip +3",
-    
+
     # Ranged Weapons
     "Blowgun +1", "Blowgun +2", "Blowgun +3",
     "Crossbow, hand +1", "Crossbow, hand +2", "Crossbow, hand +3",
     "Crossbow, heavy +1", "Crossbow, heavy +2", "Crossbow, heavy +3",
     "Crossbow, light +1", "Crossbow, light +2", "Crossbow, light +3",
     "Shortbow +1", "Shortbow +2", "Shortbow +3",
+    "Longbow +1", "Longbow +2", "Longbow +3",
     "Sling +1", "Sling +2", "Sling +3",
-    
+
     # ===== BASIC +X ARMOR =====
     # Simple AC bonuses without unique properties
+    "Breastplate Armor +1", "Breastplate Armor +2", "Breastplate Armor +3",
     "Chain Mail Armor +1", "Chain Mail Armor +2", "Chain Mail Armor +3",
     "Chain Shirt Armor +1", "Chain Shirt Armor +2", "Chain Shirt Armor +3",
+    "Half Plate Armor +1", "Half Plate Armor +2", "Half Plate Armor +3",
     "Hide Armor +1", "Hide Armor +2", "Hide Armor +3",
+    "Leather Armor +1", "Leather Armor +2", "Leather Armor +3",
     "Padded Armor +1", "Padded Armor +2", "Padded Armor +3",
+    "Plate Armor +1", "Plate Armor +2", "Plate Armor +3",
     "Ring Mail Armor +1", "Ring Mail Armor +2", "Ring Mail Armor +3",
+    "Scale Mail Armor +1", "Scale Mail Armor +2", "Scale Mail Armor +3",
     "Splint Armor +1", "Splint Armor +2", "Splint Armor +3",
+    "Studded Leather Armor +1", "Studded Leather Armor +2", "Studded Leather Armor +3",
     
     # ===== RESISTANCE ARMOR =====
     # Single damage type resistance (basic elemental protection)
@@ -386,6 +438,18 @@ excluded_item_names = [
     "Armor of Psychic Resistance",
     "Armor of Radiant Resistance",
     "Armor of Thunder Resistance"
+]
+
+armor_type_names = [
+    "Padded Armor", "Leather Armor", "Studded Leather Armor",
+    "Hide Armor", "Chain Shirt Armor", "Scale Mail Armor",
+    "Breastplate Armor", "Half Plate Armor",
+    "Ring Mail Armor", "Chain Mail Armor", "Splint Armor", "Plate Armor"
+]
+
+resistance_type_names = [
+    "Acid", "Cold", "Fire", "Force", "Lightning",
+    "Necrotic", "Poison", "Psychic", "Radiant", "Thunder"
 ]
 
 
@@ -402,7 +466,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+1") and "Armor" not in name]
         ),
         create_item(
             name="+2 Weapon",
@@ -414,7 +479,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+2") and "Armor" not in name]
         ),
         create_item(
             name="+3 Weapon",
@@ -426,7 +492,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+3") and "Armor" not in name]
         ),
         create_item(
             name="+1 Armor",
@@ -438,7 +505,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+1") and "Armor" in name]
         ),
         create_item(
             name="+2 Armor",
@@ -450,7 +518,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+2") and "Armor" in name]
         ),
         create_item(
             name="+3 Armor",
@@ -462,7 +531,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=True
+            always_available=True,
+            variants=[name for name in excluded_item_names if name.endswith("+3") and "Armor" in name]
         ),
         create_item(
             name="+1 Shield",
@@ -524,7 +594,8 @@ def manually_inserted_items() -> list[dict]:
             consumable=False,
             official=True,
             banned=False,
-            always_available=False
+            always_available=False,
+            variants=[f"{armor} of {res} Resistance" for armor in armor_type_names for res in resistance_type_names]
         ),
         create_item(
             name="Potion of Resistance",
@@ -562,9 +633,10 @@ def create_item(
         consumable: bool,
         official: bool,
         banned: bool,
-        always_available: bool
+        always_available: bool,
+        variants: list[str] = None
 ) -> dict:
-    return {
+    item: dict = {
         ITEM_FIELD_NAME: name,
         ITEM_FIELD_DESCRIPTION: description,
         ITEM_FIELD_PRICE: price,
@@ -576,3 +648,6 @@ def create_item(
         ITEM_FIELD_BANNED: banned,
         ITEM_FIELD_ALWAYS_AVAILABLE: always_available
     }
+    if variants is not None:
+        item[ITEM_FIELD_VARIANTS] = variants
+    return item
