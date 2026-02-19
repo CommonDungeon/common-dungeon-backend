@@ -75,7 +75,8 @@ def add_or_update_players(players: list[Player]):
                         INVENTORY_ITEM_FIELD_INDEX: item.index,
                         INVENTORY_ITEM_FIELD_SELLABLE: item.sellable,
                         ITEM_FIELD_VARIANTS: item.variants,
-                        INVENTORY_ITEM_FIELD_VARIANT: item.variant
+                        INVENTORY_ITEM_FIELD_VARIANT: item.variant,
+                        INVENTORY_ITEM_FIELD_CURRENT_HOLDER: item.current_holder
                     },
                     player.inventory
                 )
@@ -207,7 +208,8 @@ def map_player_object(player_id, player_data: dict) -> Player:
                     quantity=item[INVENTORY_ITEM_FIELD_QUANTITY],
                     index=item[INVENTORY_ITEM_FIELD_INDEX],
                     sellable=True if INVENTORY_ITEM_FIELD_SELLABLE not in item else item[INVENTORY_ITEM_FIELD_SELLABLE],
-                    variant=None if INVENTORY_ITEM_FIELD_VARIANT not in item else item[INVENTORY_ITEM_FIELD_VARIANT]
+                    variant=None if INVENTORY_ITEM_FIELD_VARIANT not in item else item[INVENTORY_ITEM_FIELD_VARIANT],
+                    current_holder=None if INVENTORY_ITEM_FIELD_CURRENT_HOLDER not in item else item[INVENTORY_ITEM_FIELD_CURRENT_HOLDER]
                 ),
                 utils.filter_not_none(player_data[PLAYER_FIELD_INVENTORY])
             )
