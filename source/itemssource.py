@@ -649,6 +649,19 @@ def manually_inserted_items() -> list[dict]:
             banned=False,
             always_available=False
         ),
+        create_item(
+            name="Armor of Gleaming",
+            description="This armor never gets dirty.",
+            price="50 gp",
+            rarity=init_COMMON,
+            rarity_level=init_TYPE_MAJOR,
+            attunement=False,
+            consumable=False,
+            official=True,
+            banned=False,
+            always_available=True,
+            variants=[f"{armor} of Gleaming" for armor in armor_type_names]
+        ),
     ]
 
 
