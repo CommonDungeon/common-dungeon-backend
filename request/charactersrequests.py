@@ -1,6 +1,5 @@
 from model.tokenrarity import TokenRarity, token_rarity_from_name
 from request.flaskbase import app
-from flask_cors import cross_origin
 from model.addsessiondata import AddSessionData
 from model.addplayerdata import AddPlayerData
 from model.addcharacterdata import AddCharacterData, AddCharacterDataClass
@@ -135,25 +134,32 @@ def get_active_players():
 
 
 @app.route('/get_own_player_data')
-@cross_origin(supports_credentials=True, origins=["http://localhost:3000", "https://commondnd.com"])
 def get_own_player_data():
-    token = requestutils.extract_token()
-    if token and requestutils.check_token(token):
+    def get_own_player_data_action(token):
+        include_inventory = request.args.get('include_inventory', 'false') == 'true'
+        include_characters = request.args.get('include_characters', 'false') == 'true'
         session: Optional[Session] = authorization.get_session(token)
-        if session:
-            include_inventory = request.args.get('include_inventory', 'false') == 'true'
-            include_characters = request.args.get('include_characters', 'false') == 'true'
-            player_id = session.player_session_data.player_id
-            player_data = playerssource.get_player(
-                    player_id,
-                    include_inventory=include_inventory,
-                    include_characters=include_characters
-                )
-            player_data['player_id'] = player_id
-            return jsonify(player_data), 200
-        else:
-            return jsonify({'message': 'Session not found.'}), 401
-    return jsonify({'message': 'Invalid token.'}), 401
+        player_id = session.player_session_data.player_id
+        player_data = playerssource.get_player(
+            player_id,
+            include_inventory=include_inventory,
+            include_characters=include_characters
+        )
+        player_data['player_id'] = player_id
+        return jsonify(player_data), 200
+
+    return requestutils.execute_regular_request(get_own_player_data_action)
+
+
+@app.route('/get_own_characters')
+def get_own_characters():
+    def get_own_characters_action(token):
+        session: Optional[Session] = authorization.get_session(token)
+        player_id = session.player_session_data.player_id
+        characters_data = playerssource.get_player_characters(player_id)
+        return jsonify(characters_data), 200
+
+    return requestutils.execute_regular_request(get_own_characters_action)
 
 
 @app.route('/add_player_session', methods=['POST'])

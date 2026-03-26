@@ -496,7 +496,7 @@ def manually_inserted_items() -> list[dict]:
             official=True,
             banned=False,
             always_available=True,
-            variants=[name for name in excluded_item_names if name.endswith("+1") and "Armor" not in name]
+            # variants=[name for name in excluded_item_names if name.endswith("+1") and "Armor" not in name]
         ),
         create_item(
             name="+2 Weapon",
@@ -509,7 +509,7 @@ def manually_inserted_items() -> list[dict]:
             official=True,
             banned=False,
             always_available=True,
-            variants=[name for name in excluded_item_names if name.endswith("+2") and "Armor" not in name]
+            # variants=[name for name in excluded_item_names if name.endswith("+2") and "Armor" not in name]
         ),
         create_item(
             name="+3 Weapon",
@@ -522,7 +522,7 @@ def manually_inserted_items() -> list[dict]:
             official=True,
             banned=False,
             always_available=True,
-            variants=[name for name in excluded_item_names if name.endswith("+3") and "Armor" not in name]
+            # variants=[name for name in excluded_item_names if name.endswith("+3") and "Armor" not in name]
         ),
         create_item(
             name="+1 Armor",
