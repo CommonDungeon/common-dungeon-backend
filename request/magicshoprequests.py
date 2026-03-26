@@ -60,9 +60,8 @@ def generate_magic_shop():
         character_levels_csv = request.json.get('character_levels_csv')
         if not character_levels_csv:
             return jsonify({'message': 'character_levels_csv not provided.'}), 417
-        magicshop.generate_new_magic_shop(character_levels_csv)
-        items = magicshopsource.get_magic_shop_items()
-        return jsonify(items), 200
+        magic_shop_string = magicshop.generate_new_magic_shop(character_levels_csv)
+        return jsonify({'magic_shop_string': magic_shop_string}), 200
     return requestutils.execute_admin_request(generate_magic_shop_action)
 
 
@@ -73,7 +72,7 @@ def buy_magic_shop_item_by_index():
         item_index = request.json['item_index']
         result = magicshop.sell_item(player_id, item_index)
         if result:
-            return jsonify({'message': f'{result} bought successfully.'}), 200
+            return jsonify({'sold_item_name': result}), 200
         return jsonify({'message': 'Item could not be sold.'}), 417
 
     return requestutils.execute_regular_request(buy_magic_shop_item_by_index_action)

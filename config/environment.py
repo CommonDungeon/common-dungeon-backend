@@ -23,7 +23,7 @@ class EnvironmentConfig:
     # Environment.DEV   - Development (local)
     # Environment.TEST  - Test deployment 
     # Environment.PROD  - Production deployment
-    CURRENT_ENV = Environment.DEV
+    CURRENT_ENV = Environment.TEST
     # =================================
     
     @classmethod
