@@ -3,7 +3,7 @@ from request import requestutils
 from source import magicshopsource
 from provider import itemsprovider
 from flask import request, jsonify
-from controller import staticshop
+from controller import staticshop, magicshop
 from util import utils
 from source import sourcefields
 
@@ -52,6 +52,31 @@ def get_magic_shop_items():
         items = magicshopsource.get_magic_shop_items()
         return jsonify(items), 200
     return requestutils.execute_regular_request(get_magic_shop_items_action)
+
+
+@app.route('/generate_magic_shop', methods=['POST'])
+def generate_magic_shop():
+    def generate_magic_shop_action():
+        character_levels_csv = request.json.get('character_levels_csv')
+        if not character_levels_csv:
+            return jsonify({'message': 'character_levels_csv not provided.'}), 417
+        magicshop.generate_new_magic_shop(character_levels_csv)
+        items = magicshopsource.get_magic_shop_items()
+        return jsonify(items), 200
+    return requestutils.execute_admin_request(generate_magic_shop_action)
+
+
+@app.route('/buy_magic_shop_item_by_index', methods=['POST'])
+def buy_magic_shop_item_by_index():
+    def buy_magic_shop_item_by_index_action(token):
+        player_id = requestutils.extract_player_id(token)
+        item_index = request.json['item_index']
+        result = magicshop.sell_item(player_id, item_index)
+        if result:
+            return jsonify({'message': f'{result} bought successfully.'}), 200
+        return jsonify({'message': 'Item could not be sold.'}), 417
+
+    return requestutils.execute_regular_request(buy_magic_shop_item_by_index_action)
 
 
 @app.route('/set_in_magic_shop', methods=['POST'])
