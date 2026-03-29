@@ -23,7 +23,7 @@ class EnvironmentConfig:
     # Environment.DEV   - Development (local)
     # Environment.TEST  - Test deployment 
     # Environment.PROD  - Production deployment
-    CURRENT_ENV = Environment.TEST
+    CURRENT_ENV = Environment.DEV
     # =================================
     
     @classmethod
@@ -47,10 +47,7 @@ class EnvironmentConfig:
     
     @classmethod
     def get_limiter_storage_uri(cls) -> str:
-        if cls.is_prod():
-            return os.getenv('REDIS_URI')
-        else:  # dev or test
-            return "memory://"
+        return "memory://"
     
     @classmethod
     def get_discord_redirect_uri(cls) -> str:
