@@ -47,7 +47,10 @@ class EnvironmentConfig:
     
     @classmethod
     def get_limiter_storage_uri(cls) -> str:
-        return "memory://"
+        if cls.is_prod():
+            return os.getenv('REDIS_URI')
+        else:  # dev or test
+            return "memory://"
     
     @classmethod
     def get_discord_redirect_uri(cls) -> str:
