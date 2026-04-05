@@ -54,8 +54,8 @@ def set_item_current_holder():
         player_id = requestutils.extract_player_id(token)
         item_index = request.json['item_index']
         holder_name = request.json['holder_name']
-        if not holder_name or len(holder_name) == 0 or len(holder_name) > 1000:
-            return jsonify({'message': 'Invalid holder name length.'}), 422
+        if holder_name is None or len(holder_name) > 1000:
+            return jsonify({'message': 'Invalid holder name length. Must not be more than 1000 characters.'}), 422
         try:
             characters.set_item_current_holder(player_id, int(item_index), holder_name)
             return jsonify({'message': 'Item holder updated.'}), 200
