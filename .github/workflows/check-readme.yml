@@ -1,0 +1,22 @@
+name: README route inventory check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'README.md'
+      - 'request/**'
+      - 'tools/check_readme.py'
+      - '.github/workflows/check-readme.yml'
+
+jobs:
+  check-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run README drift check
+        run: python tools/check_readme.py

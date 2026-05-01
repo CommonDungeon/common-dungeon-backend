@@ -47,7 +47,7 @@ All error responses follow this format:
 
 ### Authentication & User Management
 
-#### `POST /login`
+#### `GET /login`
 Initiates Discord OAuth2 login flow.
 
 - **Auth Required**: No
@@ -172,6 +172,7 @@ Get multiple players' data.
   - `include_inventory` (optional): `"true"` or `"false"` (default: `"true"`)
   - `include_characters` (optional): `"true"` or `"false"` (default: `"true"`)
 - **Success Response** (200): Array of player objects
+- **Error Response**: 417 - Player IDs not provided
 
 ---
 
@@ -206,6 +207,14 @@ Get current authenticated player's own data.
   - `include_characters` (optional): `"true"` or `"false"` (default: `"false"`)
 - **Success Response** (200): Player object with `player_id`
 - **Error Response**: 401 - Invalid token or session not found
+
+---
+
+#### `GET /get_own_characters`
+Get current authenticated player's characters.
+
+- **Auth Required**: Regular
+- **Success Response** (200): Array of character objects for the caller
 
 ---
 
@@ -342,6 +351,7 @@ Add players to current game session.
 }
 ```
 - **WebSocket Event**: Emits `refresh_player_messages`
+- **Error Response**: 418 - Could not add session
 
 ---
 
@@ -352,6 +362,7 @@ Remove players from session.
 - **Request Body**: Same structure as `add_player_session`
 - **Success Response** (200): Session removed with log data
 - **WebSocket Event**: Emits `refresh_player_messages`
+- **Error Response**: 418 - Could not remove session
 
 ---
 
@@ -467,9 +478,7 @@ Set max level for a character.
   "message": "Successfully set the max level..."
 }
 ```
-- **Error Responses**:
-  - 417: Missing data
-  - 418: Operation failed
+- **Error Response**: 417 - Missing data or operation failed
 
 ---
 
@@ -564,6 +573,29 @@ Delete item from inventory (no refund).
 
 ---
 
+#### `POST /set_item_current_holder`
+Set the current holder name for an item in the caller's inventory.
+
+- **Auth Required**: Regular
+- **Request Body**:
+```json
+{
+  "item_index": 0,
+  "holder_name": "name"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Item holder updated."
+}
+```
+- **Error Responses**:
+  - 422: Invalid holder name length (must not exceed 1000 characters)
+  - 418: Update failed
+
+---
+
 #### `POST /sell_item_by_rarity`
 Sell item by rarity (moderator operation).
 
@@ -618,6 +650,19 @@ Get all static shop items.
 
 ---
 
+#### `POST /invalidate_items_cache`
+Invalidate cached item data so the next request reloads from Firebase.
+
+- **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "message": "Items cache invalidated."
+}
+```
+
+---
+
 ### Shops
 
 #### `GET /static_shop_items`
@@ -635,7 +680,8 @@ Buy item from static shop.
 - **Request Body**:
 ```json
 {
-  "item_name": "name"
+  "item_name": "name",
+  "variant": "variant_id"
 }
 ```
 - **Success Response** (200):
@@ -653,6 +699,46 @@ Get current magic shop items.
 
 - **Auth Required**: Regular
 - **Success Response** (200): Array of magic shop items
+
+---
+
+#### `POST /generate_magic_shop`
+Generate a new magic shop based on character levels.
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "character_levels_csv": "5,7,7,9"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "magic_shop_string": "generated_shop_string"
+}
+```
+- **Error Response**: 417 - `character_levels_csv` not provided
+
+---
+
+#### `POST /buy_magic_shop_item_by_index`
+Buy magic shop item at the given index for the caller.
+
+- **Auth Required**: Regular
+- **Request Body**:
+```json
+{
+  "item_index": 0
+}
+```
+- **Success Response** (200):
+```json
+{
+  "sold_item_name": "name"
+}
+```
+- **Error Response**: 417 - Item could not be sold
 
 ---
 
@@ -1186,6 +1272,7 @@ Set inventory console message/channel ID.
   "message": "Inventory console message ID set."
 }
 ```
+- **Error Response**: 417 - Message ID or Channel ID not provided
 
 ---
 
@@ -1199,6 +1286,7 @@ Get inventory console message ID.
   "message_id": "msg_id"
 }
 ```
+- **Error Response**: 404 - No inventory console message ID found
 
 ---
 
@@ -1212,6 +1300,7 @@ Get inventory console channel ID.
   "channel_id": "ch_id"
 }
 ```
+- **Error Response**: 404 - No inventory console channel ID found
 
 ---
 
@@ -1220,6 +1309,13 @@ Set reserved items console message/channel ID.
 
 - **Auth Required**: Admin
 - **Request Body**: Same as inventory console
+- **Success Response** (200):
+```json
+{
+  "message": "Reserved items console message ID set."
+}
+```
+- **Error Response**: 417 - Message ID or Channel ID not provided
 
 ---
 
@@ -1227,6 +1323,13 @@ Set reserved items console message/channel ID.
 Get reserved items console message ID.
 
 - **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "message_id": "msg_id"
+}
+```
+- **Error Response**: 404 - No reserved items console message ID found
 
 ---
 
@@ -1234,6 +1337,13 @@ Get reserved items console message ID.
 Get reserved items console channel ID.
 
 - **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "channel_id": "ch_id"
+}
+```
+- **Error Response**: 404 - No reserved items console channel ID found
 
 ---
 
@@ -1241,6 +1351,20 @@ Get reserved items console channel ID.
 Set shop generate console message/channel ID.
 
 - **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "message_id": "msg_id",
+  "channel_id": "ch_id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Shop generate console message ID set."
+}
+```
+- **Error Response**: 417 - Message ID or Channel ID not provided
 
 ---
 
@@ -1248,6 +1372,13 @@ Set shop generate console message/channel ID.
 Get shop generate console message ID.
 
 - **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "message_id": "msg_id"
+}
+```
+- **Error Response**: 404 - No shop generate console message ID found
 
 ---
 
@@ -1255,6 +1386,13 @@ Get shop generate console message ID.
 Get shop generate console channel ID.
 
 - **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "channel_id": "ch_id"
+}
+```
+- **Error Response**: 404 - No shop generate console channel ID found
 
 ---
 
@@ -1262,6 +1400,20 @@ Get shop generate console channel ID.
 Set character status console message/channel ID.
 
 - **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "message_id": "msg_id",
+  "channel_id": "ch_id"
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Character status console message ID set."
+}
+```
+- **Error Response**: 417 - Message ID or Channel ID not provided
 
 ---
 
@@ -1269,6 +1421,13 @@ Set character status console message/channel ID.
 Get character status console message ID.
 
 - **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "message_id": "msg_id"
+}
+```
+- **Error Response**: 404 - No character status console message ID found
 
 ---
 
@@ -1276,6 +1435,13 @@ Get character status console message ID.
 Get character status console channel ID.
 
 - **Auth Required**: Admin
+- **Success Response** (200):
+```json
+{
+  "channel_id": "ch_id"
+}
+```
+- **Error Response**: 404 - No character status console channel ID found
 
 ---
 
