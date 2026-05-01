@@ -213,11 +213,10 @@ def remove_item_by_index(player_id, item_index: int) -> bool:
     return subtracted
 
 
-def set_item_current_holder(player_id, item_index: int, character_name: str) -> bool:
+def set_item_current_holder(player_id, item_index: int, holder_name: str) -> bool:
     player: Player = charactersprovider.get_player(player_id)
-    find_character_or_throw(player, character_name)
     item: InventoryItem = get_item_from_inventory(player, item_index)
-    item.current_holder = character_name
+    item.current_holder = holder_name
     charactersprovider.add_or_update_player(player)
     return True
 
