@@ -9,14 +9,13 @@ from datetime import datetime, timedelta
 
 load_dotenv()
 
-pc = PyCloud(os.getenv('PCLOUD_USER'), os.getenv('PCLOUD_PASS'), endpoint='eapi')
-
 
 def get_all_data_blob():
     return json.dumps(alldatasource.get_all_data(), indent=2, ensure_ascii=False).encode()
 
 
 def upload_all_data():
+    pc = PyCloud(os.getenv('PCLOUD_USER'), os.getenv('PCLOUD_PASS'), endpoint='eapi')
     blob = get_all_data_blob()
     file_name = f"{datetime.now().strftime('%Y_%m_%d_%H_%M_%S')}_firebase_backup_all_data.json"
     pc.uploadfile(
