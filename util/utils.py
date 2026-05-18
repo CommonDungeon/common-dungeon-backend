@@ -57,6 +57,10 @@ CHARACTER_TIER_RARE = 2
 CHARACTER_TIER_VERY_RARE = 3
 CHARACTER_TIER_LEGENDARY = 4
 
+DEFAULT_SESSIONS_TO_NEXT_LEVEL_1_TO_2 = 1
+DEFAULT_SESSIONS_TO_NEXT_LEVEL_3_TO_4 = 2
+DEFAULT_SESSIONS_TO_NEXT_LEVEL_5_PLUS = 3
+
 
 def original_token_price_to_refund_price(original_price: int) -> int:
     return max(1, original_price - 2)
@@ -132,11 +136,11 @@ def tokens_per_rarity(rarity, rarity_level) -> str:
 def sessions_to_next_level(current_level) -> int:
     current_level_int = int(current_level)
     if 1 <= current_level_int <= 2:
-        return 1
+        return DEFAULT_SESSIONS_TO_NEXT_LEVEL_1_TO_2
     elif 3 <= current_level_int <= 4:
-        return 2
+        return DEFAULT_SESSIONS_TO_NEXT_LEVEL_3_TO_4
     else:
-        return 3
+        return DEFAULT_SESSIONS_TO_NEXT_LEVEL_5_PLUS
 
 
 def get_common_tokens(character_level: int) -> int:

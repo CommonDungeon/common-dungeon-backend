@@ -9,6 +9,7 @@ from controller import characters
 from flask import request, jsonify
 from request import requestutils
 from source import playerssource, logssource
+from util import utils
 from typing import Optional
 from model.session import Session
 from controller import authorization
@@ -539,3 +540,19 @@ def update_character_status():
             return {'message': str(error)}, 422
 
     return requestutils.execute_regular_request(update_character_status_action)
+
+
+@app.route('/sessions_to_next_level', methods=['GET'])
+def sessions_to_next_level():
+    def sessions_to_next_level_action(token):
+        current_level_raw = request.args.get('current_level')
+        if current_level_raw is None:
+            return jsonify({'message': 'Invalid arguments.'}), 417
+        try:
+            current_level = int(current_level_raw)
+        except ValueError:
+            return jsonify({'message': 'Invalid arguments.'}), 417
+        result = utils.sessions_to_next_level(current_level)
+        return jsonify({'sessions_to_next_level': result}), 200
+
+    return requestutils.execute_regular_request(sessions_to_next_level_action)

@@ -506,6 +506,22 @@ Update character status.
 
 ---
 
+#### `GET /sessions_to_next_level`
+Calculate sessions remaining to next character level for the given current level.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `current_level` (required, int): Current character level
+- **Success Response** (200):
+```json
+{
+  "sessions_to_next_level": 3
+}
+```
+- **Error Response**: 417 - Invalid or missing arguments
+
+---
+
 ### Inventory & Items
 
 #### `POST /add_to_inventory`
