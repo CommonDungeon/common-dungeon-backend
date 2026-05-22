@@ -545,14 +545,14 @@ def update_character_status():
 @app.route('/sessions_to_next_level', methods=['GET'])
 def sessions_to_next_level():
     def sessions_to_next_level_action(token):
-        current_level_raw = request.args.get('current_level')
-        if current_level_raw is None:
+        current_levels_raw = request.args.getlist('current_levels')
+        if not current_levels_raw:
             return jsonify({'message': 'Invalid arguments.'}), 417
         try:
-            current_level = int(current_level_raw)
+            unique_levels = {int(level_raw) for level_raw in current_levels_raw}
         except ValueError:
             return jsonify({'message': 'Invalid arguments.'}), 417
-        result = utils.sessions_to_next_level(current_level)
+        result = {str(level): utils.sessions_to_next_level(level) for level in unique_levels}
         return jsonify({'sessions_to_next_level': result}), 200
 
     return requestutils.execute_regular_request(sessions_to_next_level_action)

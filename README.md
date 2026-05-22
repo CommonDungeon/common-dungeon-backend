@@ -507,15 +507,19 @@ Update character status.
 ---
 
 #### `GET /sessions_to_next_level`
-Calculate sessions remaining to next character level for the given current level.
+Calculate sessions remaining to next character level for each of the given current levels. Duplicate levels are deduplicated silently.
 
 - **Auth Required**: Regular
 - **Query Parameters**:
-  - `current_level` (required, int): Current character level
+  - `current_levels` (required, list of int, repeated key): Current character levels, e.g. `?current_levels=1&current_levels=3&current_levels=5`
 - **Success Response** (200):
 ```json
 {
-  "sessions_to_next_level": 3
+  "sessions_to_next_level": {
+    "1": 1,
+    "3": 2,
+    "5": 3
+  }
 }
 ```
 - **Error Response**: 417 - Invalid or missing arguments
