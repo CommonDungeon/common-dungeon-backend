@@ -1,6 +1,7 @@
 from firebase_admin import db
 from source.sourcefields import *
 from typing import Optional
+from util import utils, charactersutils
 import copy
 
 
@@ -67,6 +68,7 @@ def assemble_player(player_id, player_object, include_inventory, include_charact
         characters = player_object[PLAYER_FIELD_CHARACTERS]
         update_in_player_characters({string_id: characters})
         player_object_copy.pop(PLAYER_FIELD_CHARACTERS)
+        _attach_sessions_to_next_level(player_object[PLAYER_FIELD_CHARACTERS])
     elif include_characters:
         characters_data = get_player_characters(string_id)
         if characters_data:
@@ -121,9 +123,26 @@ def get_player_characters(player_id):
     string_id = str(player_id)
     characters_data = player_characters_ref.order_by_key().equal_to(string_id).get()
     if characters_data:
-        return characters_data[player_id]
+        return _attach_sessions_to_next_level(characters_data[player_id])
     else:
         return None
+
+
+def _attach_sessions_to_next_level(characters_data):
+    if not characters_data:
+        return characters_data
+    for character in characters_data:
+        if character is None:
+            continue
+        level = character.get(CHARACTER_FIELD_LEVEL)
+        if level is None:
+            continue
+        max_level = character.get(CHARACTER_FIELD_MAX_LEVEL, charactersutils.MAX_LEVEL_CAP)
+        if int(level) >= int(max_level):
+            character[CHARACTER_FIELD_SESSIONS_TO_NEXT_LEVEL] = -1
+        else:
+            character[CHARACTER_FIELD_SESSIONS_TO_NEXT_LEVEL] = utils.sessions_to_next_level(level)
+    return characters_data
 
 
 def update_in_players(players_data):
