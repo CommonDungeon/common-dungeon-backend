@@ -37,6 +37,7 @@ PLAYER_FIELD_INVENTORY = "inventory"
 PLAYER_FIELD_RESERVED_ITEMS = "reserved_items"
 PLAYER_FIELD_INVENTORY_MESSAGES = "inventory_messages"
 PLAYER_FIELD_RESERVED_ITEMS_MESSAGES = "reserved_items_messages"
+PLAYER_FIELD_LAST_PLAYED = "last_played"
 
 CHARACTER_FIELD_NAME = "character_name"
 CHARACTER_FIELD_LEVEL = "character_level"
