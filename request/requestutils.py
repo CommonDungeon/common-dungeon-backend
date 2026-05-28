@@ -67,6 +67,14 @@ def execute_regular_request(action):
         return jsonify({'message': 'Unauthorized request.'}), 401
 
 
+def execute_backup_request(action):
+    token = extract_token()
+    expected = os.getenv('BACKUP_PASSWORD')
+    if token and expected and token == expected:
+        return action()
+    return jsonify({'message': 'Unauthorized request.'}), 401
+
+
 def extract_player_id(token):
     session: Optional[Session] = authorization.get_session(token)
     player_id_key = 'player_id'

@@ -1584,6 +1584,14 @@ Test WebSocket update broadcast.
 
 ---
 
+### Backup
+
+#### `GET /download_all_data`
+Downloads the full Firebase database as a JSON file. Used for manual backups.
+Further documentation of this endpoint is omitted on purpose.
+
+---
+
 ### Home
 
 #### `GET /`
