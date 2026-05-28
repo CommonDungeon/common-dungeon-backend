@@ -1,5 +1,3 @@
-import copy
-
 from provider import charactersprovider
 from util.itemutils import *
 from model.player import Player
@@ -308,7 +306,7 @@ def get_character_row_string(character: Character, detailed: bool) -> str:
     if character.character_level < character.max_level:
         character_level = character.character_level
         current_sessions = character.sessions_on_this_level
-        games_to_next_level = utils.sessions_to_next_level(character_level) - current_sessions
+        games_to_next_level = utils.sessions_to_next_level(character_level, character.leveling_rate) - current_sessions
         game_word = 'game' if games_to_next_level == 1 else 'games'
         character_string += f' - {games_to_next_level} {game_word} to next level'
     if detailed:
@@ -338,7 +336,8 @@ def remove_session(player_id_to_data: dict[str, AddSessionData]) -> bool:
                 character.character_level = previous_level
                 # re-adjust current sessions
                 current_sessions = (utils.sessions_to_next_level(
-                    previous_level) if should_remove_level else character.sessions_on_this_level) - 1
+                    previous_level, character.leveling_rate
+                ) if should_remove_level else character.sessions_on_this_level) - 1
                 character.sessions_on_this_level = current_sessions
                 # de-assign tokens
                 player.common_tokens -= get_common_tokens(previous_level)
@@ -415,7 +414,8 @@ def add_session(player_id_to_data: dict[str, AddSessionData]) -> bool:
                 character.sessions_on_this_level += 1
                 # level up if needed
                 if character.character_level < character.max_level:
-                    sessions_needed_for_next_level = utils.sessions_to_next_level(character.character_level)
+                    sessions_needed_for_next_level = utils.sessions_to_next_level(
+                        character.character_level, character.leveling_rate)
                     should_level_up = character.sessions_on_this_level >= sessions_needed_for_next_level
                     leveled_up = False
                     if should_level_up:
@@ -555,7 +555,8 @@ def add_player(add_player_data: AddPlayerData) -> bool:
                 )],
                 last_dm="no one yet",
                 sessions_on_this_level=0,
-                status=charactersutils.CHARACTER_STATUS_ACTIVE
+                status=charactersutils.CHARACTER_STATUS_ACTIVE,
+                leveling_rate=add_player_data.leveling_rate if add_player_data.leveling_rate is not None else 2.0
             )],
             inventory=list[InventoryItem](),
             reserved_items=list[Item](),
@@ -575,7 +576,8 @@ def add_character(add_character_data: AddCharacterData) -> bool:
         classes=list[CharacterClass](),
         last_dm='no one yet',
         sessions_on_this_level=0,
-        status=charactersutils.CHARACTER_STATUS_ACTIVE
+        status=charactersutils.CHARACTER_STATUS_ACTIVE,
+        leveling_rate=add_character_data.leveling_rate if add_character_data.leveling_rate is not None else 1.0
     )
     classes_to_level = dict()
     for class_data in add_character_data.classes_data:
@@ -769,6 +771,14 @@ def set_character_max_level(player_id, character_name: str, max_level: int):
     if not 0 < max_level_int <= max_level_cap:
         return False
     character.max_level = max_level_int
+    charactersprovider.add_or_update_player(player)
+    return True
+
+
+def set_character_leveling_rate(player_id, character_name: str, leveling_rate) -> bool:
+    player = charactersprovider.get_player(player_id)
+    character = find_character_or_throw(player, character_name)
+    character.leveling_rate = float(leveling_rate)
     charactersprovider.add_or_update_player(player)
     return True
 

@@ -60,7 +60,8 @@ limiter = Limiter(
 # noinspection PyUnresolvedReferences
 from request import home, magicshoprequests, authorizationrequests, charactersrequests, testbotcommunicationrequest,\
     channelsrequests, logsrequests, playertokenrequests, inventoryrequests, itemrequests, postsrequests,\
-    rolespermissionsrequests, staticshoprequests, consolerequests, abdatetimerequests, rolesrequests
+    rolespermissionsrequests, staticshoprequests, consolerequests, abdatetimerequests, rolesrequests,\
+    backuprequests
 
 
 def init_flask():

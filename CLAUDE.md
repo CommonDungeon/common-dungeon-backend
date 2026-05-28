@@ -15,7 +15,7 @@ python-dotenv firebase_admin gevent gevent-websocket Flask flask-cors flask-sock
 authlib requests pcloud Flask-Limiter[redis]
 ```
 
-- Local run: `python main.py` (listens on `:8080`). Requires `serviceAccountKey.json` in repo root and a `.env` file with at minimum: `SECRET_KEY`, `FIREBASE_PROJECT`, Discord OAuth vars (`DISCORD_REDIRECT_URI` / `DEV_DISCORD_REDIRECT_URI` / `LOCAL_DISCORD_REDIRECT_URI`), `DISCORD_BOT_SECRET` / `TEST_DISCORD_BOT_SECRET`, `REDIS_URI` (prod only), `PCLOUD_USER` / `PCLOUD_PASS` (prod backup only).
+- Local run: `python main.py` (listens on `:8080`). Requires `serviceAccountKey.json` in repo root and a `.env` file with at minimum: `SECRET_KEY`, `FIREBASE_PROJECT`, Discord OAuth vars (`DISCORD_REDIRECT_URI` / `DEV_DISCORD_REDIRECT_URI` / `LOCAL_DISCORD_REDIRECT_URI`), `DISCORD_BOT_SECRET` / `TEST_DISCORD_BOT_SECRET`, `REDIS_URI` (prod only), `PCLOUD_USER` / `PCLOUD_PASS` (prod backup only), `BACKUP_PASSWORD` (gates `GET /download_all_data`).
 - Docker: `docker build -t common-dnd-backend . && docker run -p 8080:8080 --env-file .env common-dnd-backend`.
 - Deploy: `fly deploy`. `fly.toml` has both **test** (`common-dnd-backend-test`, `otp`) and **prod** (`common-dnd-backend`, `ams`) configs in the same file — comments toggle which one is active. Always pair the active `fly.toml` block with the matching `EnvironmentConfig.CURRENT_ENV` (see below) before deploying.
 - One-off scripts: `python run_add_fields.py` (data migrations), `python examples.py`. They import from the package and reuse `firebase.init_firebase` / `sources.init_sources` — do not run them against prod casually.
