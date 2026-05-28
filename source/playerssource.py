@@ -141,7 +141,8 @@ def _attach_sessions_to_next_level(characters_data):
         if int(level) >= int(max_level):
             character[CHARACTER_FIELD_SESSIONS_TO_NEXT_LEVEL] = -1
         else:
-            character[CHARACTER_FIELD_SESSIONS_TO_NEXT_LEVEL] = utils.sessions_to_next_level(level)
+            leveling_rate = character.get(CHARACTER_FIELD_LEVELING_RATE, DEFAULT_LEVELING_RATE)
+            character[CHARACTER_FIELD_SESSIONS_TO_NEXT_LEVEL] = utils.sessions_to_next_level(level, leveling_rate)
     return characters_data
 
 

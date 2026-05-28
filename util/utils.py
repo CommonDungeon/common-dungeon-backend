@@ -133,14 +133,17 @@ def tokens_per_rarity(rarity, rarity_level) -> str:
         return '10 legendary tokens'
 
 
-def sessions_to_next_level(current_level) -> int:
+def sessions_to_next_level(current_level, leveling_rate: float = 1.0) -> int:
+    if leveling_rate <= 0:
+        leveling_rate = 1
     current_level_int = int(current_level)
     if 1 <= current_level_int <= 2:
-        return DEFAULT_SESSIONS_TO_NEXT_LEVEL_1_TO_2
+        default = DEFAULT_SESSIONS_TO_NEXT_LEVEL_1_TO_2
     elif 3 <= current_level_int <= 4:
-        return DEFAULT_SESSIONS_TO_NEXT_LEVEL_3_TO_4
+        default = DEFAULT_SESSIONS_TO_NEXT_LEVEL_3_TO_4
     else:
-        return DEFAULT_SESSIONS_TO_NEXT_LEVEL_5_PLUS
+        default = DEFAULT_SESSIONS_TO_NEXT_LEVEL_5_PLUS
+    return max(1, round(default * leveling_rate))
 
 
 def get_common_tokens(character_level: int) -> int:

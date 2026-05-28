@@ -228,9 +228,11 @@ Add a new player.
   "player_id": "id",
   "player_name": "name",
   "character_name": "character",
-  "class_name": "class"
+  "class_name": "class",
+  "leveling_rate": 2.0
 }
 ```
+  - `leveling_rate` (optional, float): Multiplier applied to the per-level sessions formula for the created starter character. Defaults to `2.0` when omitted.
 - **Success Response** (200):
 ```json
 {
@@ -381,9 +383,11 @@ Add a new character to a player.
       "class_name": "Wizard",
       "class_level": 3
     }
-  ]
+  ],
+  "leveling_rate": 1.0
 }
 ```
+  - `leveling_rate` (optional, float): Multiplier applied to the per-level sessions formula for this character. Defaults to `1.0` when omitted.
 - **Success Response** (200):
 ```json
 {
@@ -482,6 +486,28 @@ Set max level for a character.
 
 ---
 
+#### `POST /set_character_leveling_rate`
+Set the per-character `leveling_rate` multiplier used by the sessions-to-next-level formula.
+
+- **Auth Required**: Regular (uses player_id from token)
+- **Request Body**:
+```json
+{
+  "character_name": "name",
+  "leveling_rate": 1.5
+}
+```
+  - `leveling_rate` (required, float): Stored as-is. The compute layer silently clamps it to `1` if `<= 0` and the resulting sessions-per-level is `max(1, round(default * leveling_rate))`.
+- **Success Response** (200):
+```json
+{
+  "message": "Successfully set the leveling rate of name to 1.5."
+}
+```
+- **Error Response**: 417 - Missing data or operation failed
+
+---
+
 #### `POST /update_character_status`
 Update character status.
 
@@ -507,18 +533,20 @@ Update character status.
 ---
 
 #### `GET /sessions_to_next_level`
-Calculate sessions remaining to next character level for each of the given current levels. Duplicate levels are deduplicated silently.
+Calculate sessions required to advance from the given current levels to the next level, applying a `leveling_rate` multiplier. Duplicate levels are deduplicated silently. The same `leveling_rate` is applied to every level in the request.
 
 - **Auth Required**: Regular
 - **Query Parameters**:
   - `current_levels` (required, list of int, repeated key): Current character levels, e.g. `?current_levels=1&current_levels=3&current_levels=5`
+  - `leveling_rate` (required, float): Multiplier applied to the default sessions-per-level values. Silently clamped to `1` if `<= 0`. Final result is `max(1, round(default * leveling_rate))`. Pass a character's stored `leveling_rate` for per-character queries; pass `1.0` for bulk lookups that aren't tied to a character.
+- **Example**: `?current_levels=1&current_levels=3&current_levels=5&leveling_rate=2`
 - **Success Response** (200):
 ```json
 {
   "sessions_to_next_level": {
-    "1": 1,
-    "3": 2,
-    "5": 3
+    "1": 2,
+    "3": 4,
+    "5": 6
   }
 }
 ```

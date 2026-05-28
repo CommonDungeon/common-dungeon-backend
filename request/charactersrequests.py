@@ -120,6 +120,33 @@ def set_character_max_level():
     return requestutils.execute_regular_request(set_character_max_level_action)
 
 
+@app.route('/set_character_leveling_rate', methods=['POST'])
+def set_character_leveling_rate():
+    def set_character_leveling_rate_action(token):
+        request_json = request.json
+        player_id = requestutils.extract_player_id(token)
+        character_name = request_json.get('character_name')
+        leveling_rate = request_json.get('leveling_rate')
+        if not player_id or not character_name or leveling_rate is None:
+            return jsonify({
+                'message': f"Missing data: player_id='{player_id}', "
+                           f"character_name='{character_name}', leveling_rate='{leveling_rate}'"
+            }), 417
+        if characters.set_character_leveling_rate(
+            player_id=player_id,
+            character_name=character_name,
+            leveling_rate=leveling_rate
+        ):
+            return jsonify({
+                'message': f"Successfully set the leveling rate of {character_name} to {leveling_rate}."
+            }), 200
+        return jsonify({
+            'message': f"Could NOT set the leveling rate of {character_name} to {leveling_rate}."
+        }), 417
+
+    return requestutils.execute_regular_request(set_character_leveling_rate_action)
+
+
 @app.route('/get_active_players')
 def get_active_players():
     def get_active_players_action(token):
@@ -237,11 +264,13 @@ def add_player():
         player_name = request_json['player_name']
         character_name = request_json['character_name']
         class_name = request_json['class_name']
+        leveling_rate = request_json.get('leveling_rate')
         add_player_data = AddPlayerData(
             player_id=player_id,
             player_name=player_name,
             character_name=character_name,
-            class_name=class_name
+            class_name=class_name,
+            leveling_rate=leveling_rate
         )
         if characters.add_player(add_player_data):
             log_data = logssource.log_add_player(
@@ -270,6 +299,7 @@ def add_character():
         character_name = request_json['character_name']
         character_level = request_json['character_level']
         classes_data_raw = request_json['classes_data']
+        leveling_rate = request_json.get('leveling_rate')
         add_character_data = AddCharacterData(
             player_id=player_id,
             character_name=character_name,
@@ -282,7 +312,8 @@ def add_character():
                     ),
                     classes_data_raw
                 )
-            )
+            ),
+            leveling_rate=leveling_rate
         )
         if characters.add_character(add_character_data):
             log_data = logssource.log_add_character(
@@ -546,13 +577,15 @@ def update_character_status():
 def sessions_to_next_level():
     def sessions_to_next_level_action(token):
         current_levels_raw = request.args.getlist('current_levels')
-        if not current_levels_raw:
+        leveling_rate_raw = request.args.get('leveling_rate')
+        if not current_levels_raw or leveling_rate_raw is None:
             return jsonify({'message': 'Invalid arguments.'}), 417
         try:
             unique_levels = {int(level_raw) for level_raw in current_levels_raw}
+            leveling_rate = float(leveling_rate_raw)
         except ValueError:
             return jsonify({'message': 'Invalid arguments.'}), 417
-        result = {str(level): utils.sessions_to_next_level(level) for level in unique_levels}
+        result = {str(level): utils.sessions_to_next_level(level, leveling_rate) for level in unique_levels}
         return jsonify({'sessions_to_next_level': result}), 200
 
     return requestutils.execute_regular_request(sessions_to_next_level_action)
