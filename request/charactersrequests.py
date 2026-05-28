@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from model.tokenrarity import TokenRarity, token_rarity_from_name
 from request.flaskbase import app
 from model.addsessiondata import AddSessionData
@@ -9,11 +10,14 @@ from controller import characters
 from flask import request, jsonify
 from request import requestutils
 from source import playerssource, logssource
+from source.sourcefields import PLAYER_FIELD_LAST_PLAYED
 from util import utils
 from typing import Optional
 from model.session import Session
 from controller import authorization
 from request.flaskbase import socketio
+
+INACTIVE_PLAYER_THRESHOLD_DAYS = 180
 
 
 @app.route('/get_player')
@@ -94,6 +98,24 @@ def delete_player():
         return jsonify({'message': f"Player '{player_id}' deleted successfully."}), 200
 
     return requestutils.execute_admin_request(delete_player_action)
+
+
+@app.route('/get_inactive_players', methods=['GET'])
+def get_inactive_players():
+    def get_inactive_players_action():
+        cutoff = int((datetime.now() - timedelta(days=INACTIVE_PLAYER_THRESHOLD_DAYS)).timestamp())
+        all_players = playerssource.get_all_players(
+            include_inventory=False,
+            include_characters=False,
+        )
+        inactive = {
+            player_id: player
+            for player_id, player in all_players.items()
+            if int(player.get(PLAYER_FIELD_LAST_PLAYED, 0)) < cutoff
+        }
+        return jsonify(inactive), 200
+
+    return requestutils.execute_admin_request(get_inactive_players_action)
 
 
 @app.route('/set_character_max_level', methods=['POST'])
