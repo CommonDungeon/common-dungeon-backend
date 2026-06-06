@@ -33,6 +33,7 @@ def add_or_update_players(players: list[Player]):
             PLAYER_FIELD_RARE_TOKENS: player.rare_tokens,
             PLAYER_FIELD_VERY_RARE_TOKENS: player.very_rare_tokens,
             PLAYER_FIELD_LEGENDARY_TOKENS: player.legendary_tokens,
+            PLAYER_FIELD_LAST_PLAYED: player.last_played,
             PLAYER_FIELD_RESERVED_ITEMS: list(
                 map(
                     lambda item: {
@@ -167,6 +168,7 @@ def map_player_object(player_id, player_data: dict) -> Player:
         very_rare_tokens=player_data[PLAYER_FIELD_VERY_RARE_TOKENS],
         legendary_tokens=player_data[PLAYER_FIELD_LEGENDARY_TOKENS],
         last_bundle_rarity=last_bundle_rarity,
+        last_played=player_data.get(PLAYER_FIELD_LAST_PLAYED, 0),
         characters=None if PLAYER_FIELD_CHARACTERS not in player_data else list(
             map(
                 lambda character: Character(

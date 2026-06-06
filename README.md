@@ -198,6 +198,26 @@ Get all active players (status = Active).
 
 ---
 
+#### `GET /get_inactive_players`
+Get all players whose `last_played` timestamp is older than 6 months (180 days). Players with `last_played == 0` (never played / pre-backfill) are included.
+
+- **Auth Required**: Admin
+- **Query Parameters**: None
+- **Success Response** (200): Object mapping `player_id` to player data (no inventory, no characters), e.g.:
+```json
+{
+  "<player_id>": {
+    "name": "...",
+    "player_role": "Regular",
+    "player_status": "Active",
+    "player_level": 5,
+    "last_played": 0
+  }
+}
+```
+
+---
+
 #### `GET /get_own_player_data`
 Get current authenticated player's own data.
 

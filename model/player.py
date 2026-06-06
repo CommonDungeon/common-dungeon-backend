@@ -17,7 +17,8 @@ class Player:
                  last_bundle_rarity: Optional[Rarity],
                  characters: Optional[list[Character]], inventory: Optional[list[InventoryItem]],
                  reserved_items: list[Item], inventory_messages: list[InventoryMessage],
-                 reserved_items_messages: list[ReservedItemMessage]):
+                 reserved_items_messages: list[ReservedItemMessage],
+                 last_played: int = 0):
         self.player_id = player_id
         self.name: str = name
         self.player_role: PlayerRole = player_role
@@ -35,6 +36,7 @@ class Player:
         self.reserved_items: list[Item] = reserved_items
         self.inventory_messages: list[InventoryMessage] = inventory_messages
         self.reserved_items_messages: list[ReservedItemMessage] = reserved_items_messages
+        self.last_played: int = last_played
 
     def get_tokens_with_rarity_string(self, rarity: str) -> int:
         return self.get_tokens_with_rarity_ordinal(rarity_to_ordinal(rarity))

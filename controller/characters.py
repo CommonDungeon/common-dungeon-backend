@@ -15,6 +15,7 @@ from model.playerrole import PlayerRole
 from model.tokenrarity import TokenRarity
 from model.tokenconversionresult import TokenConversionResult
 from typing import Optional
+from datetime import datetime
 from util import charactersutils, tokenutils
 from util.utils import CHARACTER_TIER_RARE, CHARACTER_TIER_VERY_RARE, CHARACTER_TIER_LEGENDARY, RARE, VERY_RARE, LEGENDARY, TYPE_MAJOR, TYPE_MINOR
 import util.utils as utils
@@ -396,7 +397,9 @@ def add_session(player_id_to_data: dict[str, AddSessionData]) -> bool:
         if player_id_to_data[potential_dm.player_id].is_dm:
             dungeon_master = potential_dm
             break
+    session_timestamp = int(datetime.now().timestamp())
     for player in players:
+        player.last_played = session_timestamp
         if player.sessions_on_this_level == 5:
             player.player_level += 1
             player.sessions_on_this_level = 0
@@ -544,6 +547,7 @@ def add_player(add_player_data: AddPlayerData) -> bool:
             very_rare_tokens=0,
             legendary_tokens=0,
             last_bundle_rarity=None,
+            last_played=0,
             characters=[Character(
                 character_name=add_player_data.character_name,
                 character_level=1,
