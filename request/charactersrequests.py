@@ -118,6 +118,57 @@ def get_inactive_players():
     return requestutils.execute_admin_request(get_inactive_players_action)
 
 
+@app.route('/get_players_play_history', methods=['POST'])
+def get_players_play_history():
+    def get_players_play_history_action():
+        request_json = request.json
+        player_ids = request_json.get('player_ids')
+        dm_player_id = request_json.get('dm_player_id')  # optional
+        period_millis = request_json.get('period_millis')
+
+        if not player_ids or not isinstance(player_ids, list):
+            return jsonify({'message': 'player_ids list not provided.'}), 417
+        if period_millis is None:
+            return jsonify({'message': 'period_millis not provided.'}), 417
+        try:
+            period_millis = int(period_millis)
+        except (TypeError, ValueError):
+            return jsonify({'message': 'period_millis must be an integer.'}), 400
+
+        logs = logssource.get_session_logs_for_period(period_millis)  # newest-first
+
+        result = {
+            player_id: {'played_with_any_dm': [], 'played_with_dm': []}
+            for player_id in player_ids
+        }
+        target_ids = set(player_ids)
+
+        for timestamp_str, entry in logs.items():
+            if not isinstance(entry, dict):
+                continue
+            timestamp = int(timestamp_str)
+
+            # Identify the DM of this session (participant with is_dm == True).
+            session_dm_id = None
+            for key, value in entry.items():
+                if key == 'moderator_name' or not isinstance(value, dict):
+                    continue
+                if value.get('is_dm'):
+                    session_dm_id = key
+                    break
+
+            for player_id in target_ids:
+                if not isinstance(entry.get(player_id), dict):
+                    continue
+                result[player_id]['played_with_any_dm'].append(timestamp)
+                if dm_player_id and session_dm_id == dm_player_id:
+                    result[player_id]['played_with_dm'].append(timestamp)
+
+        return jsonify(result), 200
+
+    return requestutils.execute_admin_request(get_players_play_history_action)
+
+
 @app.route('/set_character_max_level', methods=['POST'])
 def set_character_max_level():
     def set_character_max_level_action(token):
