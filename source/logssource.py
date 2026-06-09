@@ -33,6 +33,22 @@ def get_session_logs_range(start_timestamp: int, end_timestamp: int):
     return filtered_logs
 
 
+def get_session_logs_for_period(period_millis: int):
+    now_seconds = int(datetime.now().timestamp())
+    cutoff_seconds = now_seconds - (period_millis // 1000)
+    all_logs = db.reference(f'{logs_path}/add_session').get()
+    if not all_logs or not isinstance(all_logs, dict):
+        return {}
+
+    filtered_logs = {
+        timestamp: log_data
+        for timestamp, log_data in all_logs.items()
+        if cutoff_seconds <= int(timestamp) <= now_seconds
+    }
+    # Newest log first.
+    return dict(sorted(filtered_logs.items(), key=lambda item: int(item[0]), reverse=True))
+
+
 def log_add_session(moderator_name, player_id_to_data: dict[str, AddSessionData]) -> dict:
     add_session_ref = db.reference(f'{logs_path}/add_session')
     log_dict = dict()

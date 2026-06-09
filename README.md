@@ -218,6 +218,36 @@ Get all players whose `last_played` timestamp is older than 6 months (180 days).
 
 ---
 
+#### `POST /get_players_play_history`
+For each given player, return the session timestamps they played within a recent time window — both with any DM and (optionally) with a specific DM. The window runs from now backwards by `period_millis`; results are newest-first. Timestamps are Unix seconds (as stored in the session logs).
+
+- **Auth Required**: Admin
+- **Request Body**:
+```json
+{
+  "player_ids": ["<player_id>", "..."],
+  "dm_player_id": "<player_id>",
+  "period_millis": 2592000000
+}
+```
+  - `player_ids` (required, array): Players to report on.
+  - `dm_player_id` (optional, string): When provided, also collect the timestamps of sessions this DM ran.
+  - `period_millis` (required, int): Lookback window in milliseconds, measured from now.
+- **Success Response** (200): Object mapping each `player_id` to two timestamp lists (newest-first). `played_with_dm` is `[]` when `dm_player_id` is omitted.
+```json
+{
+  "<player_id>": {
+    "played_with_any_dm": [1717000000, 1716000000],
+    "played_with_dm": [1717000000]
+  }
+}
+```
+- **Error Responses**:
+  - 400: `period_millis` is not an integer
+  - 417: `player_ids` or `period_millis` not provided
+
+---
+
 #### `GET /get_own_player_data`
 Get current authenticated player's own data.
 
