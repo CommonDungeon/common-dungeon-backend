@@ -22,7 +22,7 @@ class Session:
             player_session_data=PlayerSessionData(
                 player_id=player_session_data_json['id'],
                 username=player_session_data_json['username'],
-                global_name=player_session_data_json['global_name'],
+                global_name=player_session_data_json.get('global_name') or player_session_data_json['username'],
                 avatar=player_session_data_json['avatar'] if 'avatar' in player_session_data_json else
                 'https://cdn.discordapp.com/embed/avatars/0.png'
             )
