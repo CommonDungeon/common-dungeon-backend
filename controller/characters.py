@@ -616,27 +616,37 @@ def change_character_name(player_id, old_name, new_name) -> bool:
 
 def swap_class_levels(player_id, character_name, class_to_remove_from, class_to_add_to) -> bool:
     player = charactersprovider.get_player(player_id)
+    result = _swap_class_levels(player, character_name, class_to_remove_from, class_to_add_to)
+    charactersprovider.add_or_update_player(player)
+    return result
+
+
+def _swap_class_levels(player: Player, character_name, class_to_remove_from, class_to_add_to) -> bool:
+    if class_to_remove_from == class_to_add_to:
+        raise Exception("Class to remove from and class to add to must be different.")
     character = find_character_or_throw(player, character_name)
     was_level_removed = False
     was_level_added = False
+    should_delete_removed_class = False
     for character_class in character.classes:
         if character_class.class_name == class_to_remove_from:
-            if character_class.level <= 1:
-                raise Exception("Class to remove from must be of level higher than 1.")
-            else:
-                character_class.level -= 1
-                was_level_removed = True
+            character_class.level -= 1
+            was_level_removed = True
+            if character_class.level == 0:
+                should_delete_removed_class = True
         elif character_class.class_name == class_to_add_to:
-            if character_class.level >= charactersutils.MAX_LEVEL_CAP:
-                raise Exception("Class to add to must be of level lower than 20.")
-            else:
-                character_class.level += 1
-                was_level_added = True
+            character_class.level += 1
+            was_level_added = True
     if not was_level_removed:
         raise Exception("Class to remove from was not found.")
-    elif was_level_removed and not was_level_added:
+    if should_delete_removed_class:
+        remove_index = utils.find_index(character.classes, lambda it: it.class_name == class_to_remove_from)
+        if remove_index is not None:
+            character.classes.pop(remove_index)
+    if not was_level_added:
         add_class_to_character_data(character, {class_to_add_to: 1}, False)
-    charactersprovider.add_or_update_player(player)
+    if character.classes and not any(c.is_primary for c in character.classes):
+        character.classes[0].is_primary = True
     return True
 
 
