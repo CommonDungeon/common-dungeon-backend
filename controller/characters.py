@@ -560,7 +560,8 @@ def add_player(add_player_data: AddPlayerData) -> bool:
                 last_dm="no one yet",
                 sessions_on_this_level=0,
                 status=charactersutils.CHARACTER_STATUS_ACTIVE,
-                leveling_rate=add_player_data.leveling_rate if add_player_data.leveling_rate is not None else 2.0
+                leveling_rate=add_player_data.leveling_rate if add_player_data.leveling_rate is not None else 2.0,
+                level_swaps=0
             )],
             inventory=list[InventoryItem](),
             reserved_items=list[Item](),
@@ -581,7 +582,8 @@ def add_character(add_character_data: AddCharacterData) -> bool:
         last_dm='no one yet',
         sessions_on_this_level=0,
         status=charactersutils.CHARACTER_STATUS_ACTIVE,
-        leveling_rate=add_character_data.leveling_rate if add_character_data.leveling_rate is not None else 1.0
+        leveling_rate=add_character_data.leveling_rate if add_character_data.leveling_rate is not None else 1.0,
+        level_swaps=0
     )
     classes_to_level = dict()
     for class_data in add_character_data.classes_data:
