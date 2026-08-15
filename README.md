@@ -515,6 +515,63 @@ Swap class levels between two classes.
 
 ---
 
+#### `GET /calculate_class_level_swap_cost`
+Project the common token cost of moving class levels on one of the caller's own characters, without changing anything. The price escalates permanently per character: the first level ever swapped costs 3 common tokens, the next 5, the next 7, and so on (`+2` each). A batch of `number_of_swaps` levels is charged as the sum of the next `number_of_swaps` individual prices, so 2 levels on a character that has never swapped cost `3 + 5 = 8`. The running counter is the character's `level_swaps` field and it never resets.
+
+- **Auth Required**: Regular (uses player_id from token, so it cannot be called with the bot secret)
+- **Query Parameters**:
+  - `character_name` (required, string): Name of one of the caller's own characters.
+  - `class_to_remove_from` (required, string): Class that gives up the levels.
+  - `class_to_add_to` (required, string): Class that receives the levels. Created if the character does not have it yet.
+  - `number_of_swaps` (required, int): How many levels to move. Must be positive.
+- **Example**: `?character_name=Jade&class_to_remove_from=Bard&class_to_add_to=Warlock&number_of_swaps=2`
+- **Success Response** (200): Returned whenever the arguments are valid. `has_enough_tokens` and `can_swap_levels` carry the verdict — both must be true for `POST /swap_own_character_class_levels` to succeed.
+```json
+{
+  "cost": 8,
+  "previous_swaps": 0,
+  "number_of_swaps": 2,
+  "available_common_tokens": 5,
+  "has_enough_tokens": false,
+  "can_swap_levels": true
+}
+```
+- **Error Responses**:
+  - 417: Missing, non-numeric or non-positive arguments, or no player session for the token
+  - 422: Player or character not found
+
+---
+
+#### `POST /swap_own_character_class_levels`
+Move class levels on one of the caller's own characters, paying the common token cost quoted by `GET /calculate_class_level_swap_cost`. All or nothing: if the character cannot give up that many levels, or the player cannot afford the whole batch, nothing is changed and no tokens are spent. On success the cost is deducted from the player's common tokens, the character's `level_swaps` counter grows by `number_of_swaps`, and the transaction is logged.
+
+- **Auth Required**: Regular (uses player_id from token)
+- **Request Body**:
+```json
+{
+  "character_name": "name",
+  "class_to_remove_from": "class1",
+  "class_to_add_to": "class2",
+  "number_of_swaps": 2
+}
+```
+- **Success Response** (200):
+```json
+{
+  "message": "Swapped 2 level(s) from class1 to class2.",
+  "cost": 8,
+  "total_level_swaps": 2,
+  "remaining_common_tokens": 4
+}
+```
+- **Error Responses**:
+  - 400: Invalid or missing JSON body
+  - 417: Missing arguments, non-positive `number_of_swaps`, or not enough common tokens
+  - 418: The character cannot give up that many levels of `class_to_remove_from`
+  - 422: Player or character not found
+
+---
+
 #### `POST /set_character_max_level`
 Set max level for a character.
 

@@ -176,3 +176,28 @@ def log_add_to_inventory(
         timestamp_key: log_dict
     })
     return log_dict
+
+
+def log_class_level_swap(
+        player_id,
+        character_name: str,
+        class_to_remove_from: str,
+        class_to_add_to: str,
+        number_of_swaps: int,
+        cost: int,
+        total_level_swaps: int
+) -> dict:
+    timestamp_key = str(int(datetime.now().timestamp()))
+    class_level_swaps_ref = db.reference(f'{logs_path}/class_level_swaps/{player_id}')
+    log_dict = {
+        'character_name': character_name,
+        'class_to_remove_from': class_to_remove_from,
+        'class_to_add_to': class_to_add_to,
+        'number_of_swaps': number_of_swaps,
+        'cost': cost,
+        'total_level_swaps': total_level_swaps
+    }
+    class_level_swaps_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict

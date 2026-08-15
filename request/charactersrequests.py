@@ -448,13 +448,120 @@ def swap_character_class_levels():
             player_id=player_id,
             character_name=character_name,
             class_to_remove_from=class_to_remove_from,
-            class_to_add_to=class_to_add_to
+            class_to_add_to=class_to_add_to,
+            number_of_swaps=1
         ):
             return jsonify({'message': 'Character class levels swapped.'}), 200
         else:
             return jsonify({'message': 'Character class levels were not swapped.'}), 418
 
     return requestutils.execute_admin_request(swap_character_class_levels_action)
+
+
+@app.route('/calculate_class_level_swap_cost')
+def calculate_class_level_swap_cost():
+    def calculate_class_level_swap_cost_action(token):
+        request_args = request.args
+        character_name = request_args.get('character_name')
+        class_to_remove_from = request_args.get('class_to_remove_from')
+        class_to_add_to = request_args.get('class_to_add_to')
+        number_of_swaps_raw = request_args.get('number_of_swaps')
+        if not character_name or not class_to_remove_from or not class_to_add_to or not number_of_swaps_raw:
+            return jsonify({'message': 'Invalid arguments.'}), 417
+        try:
+            number_of_swaps = int(number_of_swaps_raw)
+        except ValueError:
+            return jsonify({'message': 'Invalid arguments.'}), 417
+        if number_of_swaps <= 0:
+            return jsonify({'message': 'Number of swaps must be a positive number.'}), 417
+        session: Optional[Session] = authorization.get_session(token)
+        if not session:
+            return jsonify({'message': 'No player session for this token.'}), 417
+        try:
+            swap_cost = characters.calculate_class_level_swap_cost(
+                player_id=session.player_session_data.player_id,
+                character_name=character_name,
+                class_to_remove_from=class_to_remove_from,
+                class_to_add_to=class_to_add_to,
+                number_of_swaps=number_of_swaps
+            )
+        except ValueError as error:
+            return jsonify({'message': str(error)}), 422
+        return jsonify({
+            'cost': swap_cost.cost,
+            'previous_swaps': swap_cost.previous_swaps,
+            'number_of_swaps': swap_cost.number_of_swaps,
+            'available_common_tokens': swap_cost.available_common_tokens,
+            'has_enough_tokens': swap_cost.has_enough_tokens,
+            'can_swap_levels': swap_cost.can_swap_levels
+        }), 200
+
+    return requestutils.execute_regular_request(calculate_class_level_swap_cost_action)
+
+
+@app.route('/swap_own_character_class_levels', methods=['POST'])
+def swap_own_character_class_levels():
+    def swap_own_character_class_levels_action(token):
+        request_json = request.json
+        if not request_json:
+            return jsonify({'message': 'Invalid or missing JSON body'}), 400
+        try:
+            player_id = requestutils.extract_player_id(token)
+        except ValueError as error:
+            return jsonify({'message': str(error)}), 401
+        character_name = request_json.get('character_name')
+        class_to_remove_from = request_json.get('class_to_remove_from')
+        class_to_add_to = request_json.get('class_to_add_to')
+        number_of_swaps = request_json.get('number_of_swaps')
+        if not player_id or not character_name or not class_to_remove_from or not class_to_add_to:
+            return jsonify({'message': 'Invalid arguments.'}), 417
+        try:
+            number_of_swaps = int(number_of_swaps)
+        except (TypeError, ValueError):
+            return jsonify({'message': 'Number of swaps must be a positive number.'}), 417
+        if number_of_swaps <= 0:
+            return jsonify({'message': 'Number of swaps must be a positive number.'}), 417
+        try:
+            swap_result = characters.buy_class_level_swaps(
+                player_id=player_id,
+                character_name=character_name,
+                class_to_remove_from=class_to_remove_from,
+                class_to_add_to=class_to_add_to,
+                number_of_swaps=number_of_swaps
+            )
+        except ValueError as error:
+            return jsonify({'message': str(error)}), 422
+        # Report an impossible swap before an unaffordable one, so the player is not quoted a price that
+        # could never have bought anything.
+        if not swap_result.can_swap_levels:
+            return jsonify({
+                'message': f"Character class levels were not swapped. {character_name} cannot give "
+                           f"{number_of_swaps} level(s) from {class_to_remove_from} to {class_to_add_to}."
+            }), 418
+        if not swap_result.has_enough_tokens:
+            return jsonify({
+                'message': f"Not enough common tokens. The swap costs {swap_result.cost} and "
+                           f"{swap_result.available_common_tokens} are available."
+            }), 417
+        total_level_swaps = swap_result.previous_swaps + swap_result.number_of_swaps
+        logssource.log_class_level_swap(
+            player_id=player_id,
+            character_name=character_name,
+            class_to_remove_from=class_to_remove_from,
+            class_to_add_to=class_to_add_to,
+            number_of_swaps=number_of_swaps,
+            cost=swap_result.cost,
+            total_level_swaps=total_level_swaps
+        )
+        return jsonify({
+            'message': f"Swapped {number_of_swaps} level(s) from {class_to_remove_from} "
+                       f"to {class_to_add_to}.",
+            'cost': swap_result.cost,
+            'total_level_swaps': total_level_swaps,
+            'remaining_common_tokens': swap_result.available_common_tokens - swap_result.cost
+        }), 200
+
+    return requestutils.execute_regular_request(swap_own_character_class_levels_action)
 
 
 @app.route('/change_player_role', methods=['POST'])
