@@ -15,6 +15,7 @@ from model.playerrole import PlayerRole
 from model.tokenrarity import TokenRarity
 from model.tokenconversionresult import TokenConversionResult
 from model.classlevelswapcost import ClassLevelSwapCost
+from model.classlevelswaperror import ClassLevelSwapError
 from typing import Optional
 from datetime import datetime
 from util import charactersutils, tokenutils
@@ -661,10 +662,12 @@ def _evaluate_class_level_swap(player: Player, character_name, class_to_remove_f
     available_common_tokens = player.common_tokens
     cost = charactersutils.class_level_swap_cost(previous_swaps, number_of_swaps)
     try:
-        # _swap_class_levels signals failure by raising, never by returning False.
+        # _swap_class_levels signals a swap that is not possible by raising ClassLevelSwapError, never
+        # by returning False. Any other exception is a bug and must not reach the caller disguised as
+        # an impossible swap, so it is left to propagate.
         can_swap_levels = _swap_class_levels(player, character_name, class_to_remove_from,
                                              class_to_add_to, number_of_swaps)
-    except Exception:
+    except ClassLevelSwapError:
         can_swap_levels = False
     return ClassLevelSwapCost(
         cost=cost,
@@ -687,7 +690,7 @@ def _swap_class_levels(player: Player, character_name, class_to_remove_from, cla
 
 def _swap_one_class_level(player: Player, character_name, class_to_remove_from, class_to_add_to):
     if class_to_remove_from == class_to_add_to:
-        raise Exception("Class to remove from and class to add to must be different.")
+        raise ClassLevelSwapError("Class to remove from and class to add to must be different.")
     character = find_character_or_throw(player, character_name)
     was_level_removed = False
     was_level_added = False
@@ -702,10 +705,11 @@ def _swap_one_class_level(player: Player, character_name, class_to_remove_from, 
             character_class.level += 1
             was_level_added = True
     if not was_level_removed:
-        raise Exception("Class to remove from was not found.")
+        raise ClassLevelSwapError("Class to remove from was not found.")
     if should_delete_removed_class:
+        # find_index returns -1 when nothing matches, so a plain None check would pop the last class.
         remove_index = utils.find_index(character.classes, lambda it: it.class_name == class_to_remove_from)
-        if remove_index is not None:
+        if remove_index >= 0:
             character.classes.pop(remove_index)
     if not was_level_added:
         add_class_to_character_data(character, {class_to_add_to: 1}, False)

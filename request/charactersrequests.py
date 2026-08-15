@@ -11,7 +11,7 @@ from flask import request, jsonify
 from request import requestutils
 from source import playerssource, logssource
 from source.sourcefields import PLAYER_FIELD_LAST_PLAYED
-from util import utils
+from util import utils, charactersutils
 from typing import Optional
 from model.session import Session
 from controller import authorization
@@ -464,16 +464,20 @@ def calculate_class_level_swap_cost():
         request_args = request.args
         character_name = request_args.get('character_name')
         class_to_remove_from = request_args.get('class_to_remove_from')
-        class_to_add_to = request_args.get('class_to_add_to')
+        class_to_add_to = (request_args.get('class_to_add_to') or '').strip()
         number_of_swaps_raw = request_args.get('number_of_swaps')
         if not character_name or not class_to_remove_from or not class_to_add_to or not number_of_swaps_raw:
             return jsonify({'message': 'Invalid arguments.'}), 417
+        if len(class_to_add_to) > charactersutils.MAX_CLASS_NAME_LENGTH:
+            return jsonify({'message': f'Class to add to must be at most '
+                                       f'{charactersutils.MAX_CLASS_NAME_LENGTH} characters.'}), 417
         try:
             number_of_swaps = int(number_of_swaps_raw)
         except ValueError:
             return jsonify({'message': 'Invalid arguments.'}), 417
-        if number_of_swaps <= 0:
-            return jsonify({'message': 'Number of swaps must be a positive number.'}), 417
+        if number_of_swaps <= 0 or number_of_swaps > charactersutils.MAX_LEVEL_CAP:
+            return jsonify({'message': f'Number of swaps must be between 1 and '
+                                       f'{charactersutils.MAX_LEVEL_CAP}.'}), 417
         session: Optional[Session] = authorization.get_session(token)
         if not session:
             return jsonify({'message': 'No player session for this token.'}), 417
@@ -515,12 +519,21 @@ def swap_own_character_class_levels():
         number_of_swaps = request_json.get('number_of_swaps')
         if not player_id or not character_name or not class_to_remove_from or not class_to_add_to:
             return jsonify({'message': 'Invalid arguments.'}), 417
+        # A JSON body can carry any type here, so the string check has to come before stripping.
+        if not isinstance(class_to_add_to, str) or not class_to_add_to.strip():
+            return jsonify({'message': 'Invalid arguments.'}), 417
+        class_to_add_to = class_to_add_to.strip()
+        if len(class_to_add_to) > charactersutils.MAX_CLASS_NAME_LENGTH:
+            return jsonify({'message': f'Class to add to must be at most '
+                                       f'{charactersutils.MAX_CLASS_NAME_LENGTH} characters.'}), 417
         try:
             number_of_swaps = int(number_of_swaps)
         except (TypeError, ValueError):
-            return jsonify({'message': 'Number of swaps must be a positive number.'}), 417
-        if number_of_swaps <= 0:
-            return jsonify({'message': 'Number of swaps must be a positive number.'}), 417
+            return jsonify({'message': f'Number of swaps must be between 1 and '
+                                       f'{charactersutils.MAX_LEVEL_CAP}.'}), 417
+        if number_of_swaps <= 0 or number_of_swaps > charactersutils.MAX_LEVEL_CAP:
+            return jsonify({'message': f'Number of swaps must be between 1 and '
+                                       f'{charactersutils.MAX_LEVEL_CAP}.'}), 417
         try:
             swap_result = characters.buy_class_level_swaps(
                 player_id=player_id,

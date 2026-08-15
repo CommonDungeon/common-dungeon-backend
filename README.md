@@ -522,8 +522,8 @@ Project the common token cost of moving class levels on one of the caller's own 
 - **Query Parameters**:
   - `character_name` (required, string): Name of one of the caller's own characters.
   - `class_to_remove_from` (required, string): Class that gives up the levels.
-  - `class_to_add_to` (required, string): Class that receives the levels. Created if the character does not have it yet.
-  - `number_of_swaps` (required, int): How many levels to move. Must be positive.
+  - `class_to_add_to` (required, string): Class that receives the levels. Created if the character does not have it yet. Trimmed of surrounding whitespace, then must be 1-20 characters.
+  - `number_of_swaps` (required, int): How many levels to move. Must be between 1 and 20.
 - **Example**: `?character_name=Jade&class_to_remove_from=Bard&class_to_add_to=Warlock&number_of_swaps=2`
 - **Success Response** (200): Returned whenever the arguments are valid. `has_enough_tokens` and `can_swap_levels` carry the verdict — both must be true for `POST /swap_own_character_class_levels` to succeed.
 ```json
@@ -537,7 +537,7 @@ Project the common token cost of moving class levels on one of the caller's own 
 }
 ```
 - **Error Responses**:
-  - 417: Missing, non-numeric or non-positive arguments, or no player session for the token
+  - 417: Missing or non-numeric arguments, `number_of_swaps` outside 1-20, `class_to_add_to` blank or longer than 20 characters, or no player session for the token
   - 422: Player or character not found
 
 ---
@@ -555,6 +555,8 @@ Move class levels on one of the caller's own characters, paying the common token
   "number_of_swaps": 2
 }
 ```
+  - `class_to_add_to` (required, string): Trimmed of surrounding whitespace, then must be 1-20 characters.
+  - `number_of_swaps` (required, int): Must be between 1 and 20.
 - **Success Response** (200):
 ```json
 {
@@ -566,7 +568,7 @@ Move class levels on one of the caller's own characters, paying the common token
 ```
 - **Error Responses**:
   - 400: Invalid or missing JSON body
-  - 417: Missing arguments, non-positive `number_of_swaps`, or not enough common tokens
+  - 417: Missing arguments, `number_of_swaps` outside 1-20, `class_to_add_to` blank or longer than 20 characters, or not enough common tokens
   - 418: The character cannot give up that many levels of `class_to_remove_from`
   - 422: Player or character not found
 
