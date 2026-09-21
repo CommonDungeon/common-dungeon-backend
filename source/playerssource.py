@@ -68,7 +68,7 @@ def assemble_player(player_id, player_object, include_inventory, include_charact
         characters = player_object[PLAYER_FIELD_CHARACTERS]
         update_in_player_characters({string_id: characters})
         player_object_copy.pop(PLAYER_FIELD_CHARACTERS)
-        _attach_sessions_to_next_level(player_object[PLAYER_FIELD_CHARACTERS])
+        _normalize_characters_for_response(player_object[PLAYER_FIELD_CHARACTERS])
     elif include_characters:
         characters_data = get_player_characters(string_id)
         if characters_data:
@@ -123,17 +123,27 @@ def get_player_characters(player_id):
     string_id = str(player_id)
     characters_data = player_characters_ref.order_by_key().equal_to(string_id).get()
     if characters_data:
-        return _attach_sessions_to_next_level(characters_data[player_id])
+        return _normalize_characters_for_response(characters_data[player_id])
     else:
         return None
 
 
-def _attach_sessions_to_next_level(characters_data):
+def _normalize_characters_for_response(characters_data):
+    """
+    Prepares raw character dicts read from Firebase for the API response. Does two things:
+    1. Fills in stored fields that older character records were written without (leveling_rate, level_swaps),
+       so clients always receive them. The values are not written back to Firebase here.
+    2. Attaches sessions_to_next_level, which is computed on every read and never stored.
+    Endpoints such as /get_own_characters and /get_player read through this source directly and never go through
+    charactersprovider.map_player_object, so this is the only place those defaults get applied on the way out.
+    Mutates the given list in place and returns it. Skips null array holes and records with no character_level.
+    """
     if not characters_data:
         return characters_data
     for character in characters_data:
         if character is None:
             continue
+        character[CHARACTER_FIELD_LEVEL_SWAPS] = character.get(CHARACTER_FIELD_LEVEL_SWAPS, DEFAULT_LEVEL_SWAPS)
         level = character.get(CHARACTER_FIELD_LEVEL)
         if level is None:
             continue

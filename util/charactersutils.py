@@ -11,6 +11,20 @@ PARAMETER_LEVEL = "level"
 
 
 MAX_LEVEL_CAP = 20
+MAX_CLASS_NAME_LENGTH = 20
+
+
+BASE_CLASS_LEVEL_SWAP_COST = 3
+CLASS_LEVEL_SWAP_COST_INCREMENT = 2
+
+
+def class_level_swap_cost(previous_class_swaps: int, number_of_intended_swaps: int) -> int:
+    if previous_class_swaps < 0 or number_of_intended_swaps <= 0:
+        raise ValueError('Invalid class level swap counts.')
+    swaps = number_of_intended_swaps
+    return swaps * BASE_CLASS_LEVEL_SWAP_COST \
+        + CLASS_LEVEL_SWAP_COST_INCREMENT * swaps * previous_class_swaps \
+        + CLASS_LEVEL_SWAP_COST_INCREMENT * swaps * (swaps - 1) // 2
 
 
 def character_status_to_visibility(status: str) -> bool:

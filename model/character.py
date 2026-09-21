@@ -4,7 +4,7 @@ from model.characterclass import CharacterClass
 class Character:
     def __init__(self, character_name: str, character_level: int, max_level: int,
                  classes: list[CharacterClass], last_dm: str,
-                 sessions_on_this_level: int, status: str, leveling_rate: float):
+                 sessions_on_this_level: int, status: str, leveling_rate: float, level_swaps: int):
         self.character_name: str = character_name
         self.character_level: int = character_level
         self.max_level: int = max_level
@@ -13,3 +13,4 @@ class Character:
         self.sessions_on_this_level: int = sessions_on_this_level
         self.status = status
         self.leveling_rate: float = leveling_rate
+        self.level_swaps: int = level_swaps

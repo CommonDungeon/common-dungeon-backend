@@ -14,6 +14,8 @@ from model.playerstatus import PlayerStatus
 from model.playerrole import PlayerRole
 from model.tokenrarity import TokenRarity
 from model.tokenconversionresult import TokenConversionResult
+from model.classlevelswapcost import ClassLevelSwapCost
+from model.classlevelswaperror import ClassLevelSwapError
 from typing import Optional
 from datetime import datetime
 from util import charactersutils, tokenutils
@@ -560,7 +562,8 @@ def add_player(add_player_data: AddPlayerData) -> bool:
                 last_dm="no one yet",
                 sessions_on_this_level=0,
                 status=charactersutils.CHARACTER_STATUS_ACTIVE,
-                leveling_rate=add_player_data.leveling_rate if add_player_data.leveling_rate is not None else 2.0
+                leveling_rate=add_player_data.leveling_rate if add_player_data.leveling_rate is not None else 2.0,
+                level_swaps=0
             )],
             inventory=list[InventoryItem](),
             reserved_items=list[Item](),
@@ -581,7 +584,8 @@ def add_character(add_character_data: AddCharacterData) -> bool:
         last_dm='no one yet',
         sessions_on_this_level=0,
         status=charactersutils.CHARACTER_STATUS_ACTIVE,
-        leveling_rate=add_character_data.leveling_rate if add_character_data.leveling_rate is not None else 1.0
+        leveling_rate=add_character_data.leveling_rate if add_character_data.leveling_rate is not None else 1.0,
+        level_swaps=0
     )
     classes_to_level = dict()
     for class_data in add_character_data.classes_data:
@@ -614,30 +618,103 @@ def change_character_name(player_id, old_name, new_name) -> bool:
     return True
 
 
-def swap_class_levels(player_id, character_name, class_to_remove_from, class_to_add_to) -> bool:
+def swap_class_levels(player_id, character_name, class_to_remove_from, class_to_add_to,
+                      number_of_swaps) -> bool:
     player = charactersprovider.get_player(player_id)
+    result = _swap_class_levels(player, character_name, class_to_remove_from, class_to_add_to,
+                                number_of_swaps)
+    charactersprovider.add_or_update_player(player)
+    return result
+
+
+def calculate_class_level_swap_cost(player_id, character_name, class_to_remove_from, class_to_add_to,
+                                    number_of_swaps) -> ClassLevelSwapCost:
+    player = charactersprovider.get_player(player_id)
+    if not player:
+        raise ValueError('Player not found.')
+    # The evaluated player is discarded, so nothing this call touches is ever written to the database.
+    return _evaluate_class_level_swap(player, character_name, class_to_remove_from, class_to_add_to,
+                                      number_of_swaps)
+
+
+def buy_class_level_swaps(player_id, character_name, class_to_remove_from, class_to_add_to,
+                          number_of_swaps) -> ClassLevelSwapCost:
+    player = charactersprovider.get_player(player_id)
+    if not player:
+        raise ValueError('Player not found.')
+    result = _evaluate_class_level_swap(player, character_name, class_to_remove_from, class_to_add_to,
+                                        number_of_swaps)
+    # The evaluator already applied the swaps in memory; persist them only if the player can also pay.
+    if result.can_swap_levels and result.has_enough_tokens:
+        character = find_character_or_throw(player, character_name)
+        player.common_tokens -= result.cost
+        character.level_swaps += number_of_swaps
+        charactersprovider.add_or_update_player(player)
+    return result
+
+
+def _evaluate_class_level_swap(player: Player, character_name, class_to_remove_from, class_to_add_to,
+                               number_of_swaps) -> ClassLevelSwapCost:
+    # Writes nothing to the database, but does apply the swaps to the given in-memory player when they are
+    # possible, so a caller that intends to persist them can reuse this player instead of swapping twice.
+    character = find_character_or_throw(player, character_name)
+    previous_swaps = character.level_swaps
+    available_common_tokens = player.common_tokens
+    cost = charactersutils.class_level_swap_cost(previous_swaps, number_of_swaps)
+    try:
+        # _swap_class_levels signals a swap that is not possible by raising ClassLevelSwapError, never
+        # by returning False. Any other exception is a bug and must not reach the caller disguised as
+        # an impossible swap, so it is left to propagate.
+        can_swap_levels = _swap_class_levels(player, character_name, class_to_remove_from,
+                                             class_to_add_to, number_of_swaps)
+    except ClassLevelSwapError:
+        can_swap_levels = False
+    return ClassLevelSwapCost(
+        cost=cost,
+        previous_swaps=previous_swaps,
+        number_of_swaps=number_of_swaps,
+        available_common_tokens=available_common_tokens,
+        has_enough_tokens=available_common_tokens >= cost,
+        can_swap_levels=can_swap_levels
+    )
+
+
+def _swap_class_levels(player: Player, character_name, class_to_remove_from, class_to_add_to,
+                       number_of_swaps) -> bool:
+    if number_of_swaps <= 0:
+        raise ValueError('Number of swaps must be a positive number.')
+    for _ in range(number_of_swaps):
+        _swap_one_class_level(player, character_name, class_to_remove_from, class_to_add_to)
+    return True
+
+
+def _swap_one_class_level(player: Player, character_name, class_to_remove_from, class_to_add_to):
+    if class_to_remove_from == class_to_add_to:
+        raise ClassLevelSwapError("Class to remove from and class to add to must be different.")
     character = find_character_or_throw(player, character_name)
     was_level_removed = False
     was_level_added = False
+    should_delete_removed_class = False
     for character_class in character.classes:
         if character_class.class_name == class_to_remove_from:
-            if character_class.level <= 1:
-                raise Exception("Class to remove from must be of level higher than 1.")
-            else:
-                character_class.level -= 1
-                was_level_removed = True
+            character_class.level -= 1
+            was_level_removed = True
+            if character_class.level == 0:
+                should_delete_removed_class = True
         elif character_class.class_name == class_to_add_to:
-            if character_class.level >= charactersutils.MAX_LEVEL_CAP:
-                raise Exception("Class to add to must be of level lower than 20.")
-            else:
-                character_class.level += 1
-                was_level_added = True
+            character_class.level += 1
+            was_level_added = True
     if not was_level_removed:
-        raise Exception("Class to remove from was not found.")
-    elif was_level_removed and not was_level_added:
+        raise ClassLevelSwapError("Class to remove from was not found.")
+    if should_delete_removed_class:
+        # find_index returns -1 when nothing matches, so a plain None check would pop the last class.
+        remove_index = utils.find_index(character.classes, lambda it: it.class_name == class_to_remove_from)
+        if remove_index >= 0:
+            character.classes.pop(remove_index)
+    if not was_level_added:
         add_class_to_character_data(character, {class_to_add_to: 1}, False)
-    charactersprovider.add_or_update_player(player)
-    return True
+    if character.classes and not any(c.is_primary for c in character.classes):
+        character.classes[0].is_primary = True
 
 
 def find_character_or_throw(player: Player, character_name) -> Character:

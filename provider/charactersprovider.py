@@ -102,7 +102,8 @@ def add_or_update_players(players: list[Player]):
                         CHARACTER_FIELD_LAST_DM: character.last_dm,
                         CHARACTER_FIELD_SESSIONS: character.sessions_on_this_level,
                         CHARACTER_FIELD_STATUS: character.status,
-                        CHARACTER_FIELD_LEVELING_RATE: character.leveling_rate
+                        CHARACTER_FIELD_LEVELING_RATE: character.leveling_rate,
+                        CHARACTER_FIELD_LEVEL_SWAPS: character.level_swaps
                     },
                     player.characters
                 )
@@ -190,7 +191,8 @@ def map_player_object(player_id, player_data: dict) -> Player:
                     sessions_on_this_level=character[CHARACTER_FIELD_SESSIONS],
                     status=charactersutils.CHARACTER_STATUS_ACTIVE if CHARACTER_FIELD_STATUS not in character else
                     character[CHARACTER_FIELD_STATUS],
-                    leveling_rate=character.get(CHARACTER_FIELD_LEVELING_RATE, DEFAULT_LEVELING_RATE)
+                    leveling_rate=character.get(CHARACTER_FIELD_LEVELING_RATE, DEFAULT_LEVELING_RATE),
+                    level_swaps=character.get(CHARACTER_FIELD_LEVEL_SWAPS, DEFAULT_LEVEL_SWAPS)
                 ),
                 player_data[PLAYER_FIELD_CHARACTERS]
             )
