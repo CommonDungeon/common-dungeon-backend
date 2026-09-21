@@ -5,3 +5,8 @@ __pycache__/
 .idea/
 *.json
 .continue
+# SQLite database and its WAL sidecars
+*.db
+*.db-wal
+*.db-shm
+data/

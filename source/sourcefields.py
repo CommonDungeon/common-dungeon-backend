@@ -58,3 +58,17 @@ CLASS_FIELD_IS_PRIMARY = "is_primary"
 
 POST_FIELD_GROUP_NAME = "group_name"
 POST_FIELD_LAST_EDITOR = "last_editor"
+
+# Element Tree node fields
+NODE_FIELD_ID = "id"
+NODE_FIELD_PARENT_ID = "parent_id"
+NODE_FIELD_TYPE = "node_type"
+NODE_FIELD_NAME = "name"
+NODE_FIELD_SORT_ORDER = "sort_order"
+NODE_FIELD_CREATED_AT = "created_at"
+NODE_FIELD_UPDATED_AT = "updated_at"
+NODE_FIELD_CREATED_BY = "created_by_player_id"
+NODE_FIELD_LAST_MODIFIED_BY = "last_modified_by_player_id"
+NODE_FIELD_CHILDREN = "children"
+
+RULE_FIELD_BODY = "body"

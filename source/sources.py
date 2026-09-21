@@ -4,10 +4,17 @@ from source import magicshopsource, authorizationsource, playerssource, channels
     consolesource, postssource, rolepermissionssourse, staticshopsource, backupsource, rolessource
 import os
 from config.environment import EnvironmentConfig
+from db import database
 
 
 def init_sources():
     load_dotenv()
+
+    # First, so a bad database path fails at startup instead of at the first request.
+    # treesource itself has no init: the engine is a module-level global in db.database,
+    # so there is nothing per-source to wire up (same as alldatasource).
+    database.init_database()
+
     project_url = str(os.getenv('FIREBASE_PROJECT'))
     firebase.init_firebase(project_url)
 
