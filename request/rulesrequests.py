@@ -14,6 +14,17 @@ from source.sourcefields import NODE_FIELD_ID, NODE_FIELD_NAME
 # simply matching nothing.
 MAX_RULE_ID = 2 ** 63 - 1
 
+# In characters as len() counts them: code points, so an emoji counts 1 here but 2 in
+# JavaScript's .length. The name is counted after trimming, as treesource stores it.
+MAX_RULE_NAME_LENGTH = 100
+MAX_RULE_BODY_LENGTH = 3000
+
+# Checked on the raw bytes before the JSON is parsed, so it cannot count characters; it
+# only refuses what cannot be a valid edit. At worst a character costs 12 bytes of JSON,
+# an emoji escaped as a surrogate pair (json.dumps does this by default), so a name and
+# body at their limits take about 37 KB.
+MAX_RULE_REQUEST_BYTES = 64 * 1024
+
 
 def _parse_rule_id(raw_rule_id) -> Optional[int]:
     """A rule id from a JSON body or a query string, or None when it isn't one."""
@@ -30,6 +41,13 @@ def _editor_id():
     """The caller's player id, recorded as the rule's last editor. None for a bot call
     that names no player_id. Raises ValueError when the body names someone else."""
     return requestutils.extract_player_id(requestutils.extract_token())
+
+
+def _execute_rule_edit(action):
+    # Set before anything reads the body: Werkzeug checks the limit when the body is
+    # first read, and answers 413 instead of parsing it.
+    request.max_content_length = MAX_RULE_REQUEST_BYTES
+    return requestutils.execute_moderator_request(action)
 
 
 def _emit_refresh_rules(rule_ids: list[int]):
@@ -81,6 +99,10 @@ def add_rule():
             return jsonify({'message': 'parent_id must be a rule id, or null for the top level.'}), 417
         if body is not None and not isinstance(body, str):
             return jsonify({'message': 'body must be a string.'}), 417
+        if len(name.strip()) > MAX_RULE_NAME_LENGTH:
+            return jsonify({'message': f"name must not be longer than {MAX_RULE_NAME_LENGTH} characters."}), 422
+        if body is not None and len(body) > MAX_RULE_BODY_LENGTH:
+            return jsonify({'message': f"body must not be longer than {MAX_RULE_BODY_LENGTH} characters."}), 422
         try:
             editor_id = _editor_id()
         except ValueError as error:
@@ -91,7 +113,7 @@ def add_rule():
             return jsonify({'message': str(error)}), 422
         _emit_refresh_rules([rule[NODE_FIELD_ID]])
         return jsonify(rule), 200
-    return requestutils.execute_moderator_request(add_rule_action)
+    return _execute_rule_edit(add_rule_action)
 
 
 @app.route('/change_rule_name', methods=['POST'])
@@ -106,6 +128,8 @@ def change_rule_name():
             return jsonify({'message': 'A valid rule_id was not provided.'}), 417
         if not isinstance(name, str):
             return jsonify({'message': 'name must be provided as a string.'}), 417
+        if len(name.strip()) > MAX_RULE_NAME_LENGTH:
+            return jsonify({'message': f"name must not be longer than {MAX_RULE_NAME_LENGTH} characters."}), 422
         try:
             editor_id = _editor_id()
         except ValueError as error:
@@ -118,7 +142,7 @@ def change_rule_name():
             return jsonify({'message': f"No rule found for id {rule_id}."}), 404
         _emit_refresh_rules([rule_id])
         return jsonify(rule), 200
-    return requestutils.execute_moderator_request(change_rule_name_action)
+    return _execute_rule_edit(change_rule_name_action)
 
 
 @app.route('/update_rule_body', methods=['POST'])
@@ -134,6 +158,8 @@ def update_rule_body():
         # Required, so a client that forgot the key can't blank the rule by accident.
         if not isinstance(body, str):
             return jsonify({'message': 'body must be provided as a string. Send "" to clear it.'}), 417
+        if len(body) > MAX_RULE_BODY_LENGTH:
+            return jsonify({'message': f"body must not be longer than {MAX_RULE_BODY_LENGTH} characters."}), 422
         try:
             editor_id = _editor_id()
         except ValueError as error:
@@ -146,7 +172,7 @@ def update_rule_body():
             return jsonify({'message': f"No rule found for id {rule_id}."}), 404
         _emit_refresh_rules([rule_id])
         return jsonify(rule), 200
-    return requestutils.execute_moderator_request(update_rule_body_action)
+    return _execute_rule_edit(update_rule_body_action)
 
 
 @app.route('/move_rule', methods=['POST'])
@@ -177,7 +203,7 @@ def move_rule():
             return jsonify({'message': f"No rule found for id {rule_id}."}), 404
         _emit_refresh_rules([rule_id])
         return jsonify(rule), 200
-    return requestutils.execute_moderator_request(move_rule_action)
+    return _execute_rule_edit(move_rule_action)
 
 
 @app.route('/reorder_rules', methods=['POST'])
@@ -208,7 +234,7 @@ def reorder_rules():
             return jsonify({'message': str(error)}), 422
         _emit_refresh_rules(rule_ids)
         return jsonify({'message': 'Rules reordered.'}), 200
-    return requestutils.execute_moderator_request(reorder_rules_action)
+    return _execute_rule_edit(reorder_rules_action)
 
 
 @app.route('/delete_rule', methods=['POST'])
@@ -229,4 +255,4 @@ def delete_rule():
         _emit_refresh_rules(deleted_rule_ids)
         print(f"Rule '{deleted_rules[0][NODE_FIELD_NAME]}' deleted by {moderator_name}, ids {deleted_rule_ids}")
         return jsonify({'deleted_rule_ids': deleted_rule_ids}), 200
-    return requestutils.execute_moderator_request(delete_rule_action)
+    return _execute_rule_edit(delete_rule_action)

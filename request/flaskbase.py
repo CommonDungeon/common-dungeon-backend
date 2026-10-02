@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, jsonify, request
 from flask_cors import CORS
 from authlib.integrations.flask_client import OAuth
 from datetime import timedelta
@@ -7,6 +7,7 @@ from flask_socketio import SocketIO
 import os
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from werkzeug.exceptions import RequestEntityTooLarge
 from request import requestutils
 import hashlib
 from config.environment import EnvironmentConfig
@@ -21,6 +22,10 @@ app.permanent_session_lifetime = timedelta(days=7)  # Session expires after 7 da
 app.config['SESSION_PERMANENT'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'None'
 app.config['SESSION_COOKIE_SECURE'] = True
+# A larger body is refused with 413 before anything parses it. Only a backstop against
+# absurd payloads: a route that knows its size sets request.max_content_length lower,
+# as rulesrequests.py does.
+app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024
 oauth = OAuth(app)
 CORS(app, supports_credentials=True, origins=["https://commondnd.com", "http://localhost:3000"], allow_headers=[
     "Content-Type", "Authorization"])
@@ -30,6 +35,12 @@ socketio = SocketIO(app, cors_allowed_origins=[
                     async_mode="gevent")
 
 limiter_storage_uri = EnvironmentConfig.get_limiter_storage_uri()
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def _request_entity_too_large(error):
+    # JSON like every other error response, instead of Werkzeug's HTML page.
+    return jsonify({'message': f"The request body is larger than {request.max_content_length} bytes."}), 413
 
 
 def _limiter_key_func() -> str:

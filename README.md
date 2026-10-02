@@ -28,6 +28,7 @@ This document describes all available API endpoints, what they do, request forma
 | 400 | Bad request (invalid parameters) |
 | 401 | Unauthorized (invalid/missing token) |
 | 404 | Not found |
+| 413 | Request body too large: over 2 MB on any route, or over a route's own lower limit |
 | 417 | Missing or invalid required data |
 | 418 | Operation failed |
 | 422 | Unprocessable entity |
@@ -1058,7 +1059,7 @@ Get session logs within timestamp range.
 
 ### Rules
 
-The rules document is a tree of rules: each rule has a name, its own text in `body`, and any number of child rules. A rule object has `id` (never reused after a delete), `parent_id` (`null` for a top-level rule), `node_type` (always `"Rule"`), `name`, `body` (`""` when the rule has no text of its own), `sort_order` (its position among its siblings, lowest first), `created_at` and `updated_at` (epoch milliseconds, UTC), and `created_by_player_id` and `last_modified_by_player_id` (the editor's Discord player ID, or `null` for a bot call that names no `player_id`). `GET /get_rules_outline` and `GET /get_rules` return the top-level rules in order, each with a `children` array of rule objects nested the same way. Every `POST` route below answers 417 when its body is not a JSON object.
+The rules document is a tree of rules: each rule has a name, its own text in `body`, and any number of child rules. A rule object has `id` (never reused after a delete), `parent_id` (`null` for a top-level rule), `node_type` (always `"Rule"`), `name`, `body` (`""` when the rule has no text of its own), `sort_order` (its position among its siblings, lowest first), `created_at` and `updated_at` (epoch milliseconds, UTC), and `created_by_player_id` and `last_modified_by_player_id` (the editor's Discord player ID, or `null` for a bot call that names no `player_id`). A rule's `name` is at most 100 characters once trimmed, and its `body` at most 3000, counted as Unicode code points: an emoji counts once, where JavaScript's `.length` counts it twice. `GET /get_rules_outline` and `GET /get_rules` return the top-level rules in order, each with a `children` array of rule objects nested the same way. Every `POST` route below answers 417 when the request body is not a JSON object, and 413 when the request body is larger than 64 KB.
 
 #### `GET /get_rules_outline`
 Get the whole rules tree without rule bodies, e.g. for a table of contents.
@@ -1144,7 +1145,7 @@ Add a rule at the end of its parent's children, or at the end of the top level.
 - **WebSocket Event**: Emits `refresh_rules` with the new rule's ID
 - **Error Responses**:
   - 417: `name` not a string, `parent_id` neither a rule ID nor `null`, or `body` not a string
-  - 422: `name` is blank, or the parent rule doesn't exist
+  - 422: `name` is blank or longer than 100 characters, `body` is longer than 3000 characters, or the parent rule doesn't exist
 
 ---
 
@@ -1165,7 +1166,7 @@ Rename a rule. Its `body` is left alone.
 - **Error Responses**:
   - 404: No rule with that ID
   - 417: `rule_id` missing or not a rule ID, or `name` not a string
-  - 422: `name` is blank
+  - 422: `name` is blank or longer than 100 characters
 
 ---
 
@@ -1186,7 +1187,7 @@ Replace a rule's `body`.
 - **Error Responses**:
   - 404: No rule with that ID
   - 417: `rule_id` missing or not a rule ID, or `body` not a string
-  - 422: The node with that ID is not a rule
+  - 422: `body` is longer than 3000 characters, or the node with that ID is not a rule
 
 ---
 
