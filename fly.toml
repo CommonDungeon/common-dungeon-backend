@@ -6,7 +6,7 @@
 
 # TEST configuration:
 app = 'common-dnd-backend-test'
-primary_region = 'otp'
+primary_region = 'fra'
 
 # PROD configuration:
 #app = 'common-dnd-backend'
@@ -20,6 +20,13 @@ primary_region = 'otp'
   auto_start_machines = true
   min_machines_running = 0
   processes = ['app']
+
+# Holds the SQLite database (/data/commondnd.db). Each app needs its own volume of this
+# name, created in its machine's region before the first deploy with this section:
+# fly deploy does not create one. A volume serves one machine, so run exactly one.
+[mounts]
+  source = 'commondnd_data'
+  destination = '/data'
 
 [[vm]]
   memory = '512mb'
