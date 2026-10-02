@@ -12,7 +12,7 @@ There is no `requirements.txt`, `pyproject.toml`, or test suite. The dependency 
 
 ```
 python-dotenv firebase_admin gevent gevent-websocket Flask flask-cors flask-socketio
-authlib requests pcloud Flask-Limiter[redis]
+authlib requests pcloud Flask-Limiter[redis] SQLAlchemy
 ```
 
 - Local run: `python main.py` (listens on `:8080`). Requires `serviceAccountKey.json` in repo root and a `.env` file with at minimum: `SECRET_KEY`, `FIREBASE_PROJECT`, Discord OAuth vars (`DISCORD_REDIRECT_URI` / `DEV_DISCORD_REDIRECT_URI` / `LOCAL_DISCORD_REDIRECT_URI`), `DISCORD_BOT_SECRET` / `TEST_DISCORD_BOT_SECRET`, `REDIS_URI` (prod only), `PCLOUD_USER` / `PCLOUD_PASS` (prod backup only), `BACKUP_PASSWORD` (gates `GET /download_all_data`).
@@ -54,6 +54,15 @@ Key conventions a new file must follow:
 - **Rate limits**: 600 req/h for users, 5000 req/h for the bot secret (see `flaskbase._limiter_default_limits`). Storage URI is environment-driven; in dev/test it is `memory://` so limits do not survive restarts.
 - **WebSocket**: emits like `refresh_player_messages` go through `flaskbase.socketio` directly from request handlers — there is no broker abstraction.
 - **Backups**: `controller/pcloudbackup.launch_periodic_backup` is started as a `socketio.start_background_task` in `main.py` only when `should_enable_backup()` is true. It dumps the entire Firebase tree to pCloud every 24h.
+
+## SQLite
+
+The Element Tree, whose first use is the rules document (`request/rulesrequests.py`), is stored in SQLite through SQLAlchemy, not Firebase.
+
+- `db/database.py` builds the engine at import time, with a single pooled connection on purpose; `db/tables.py` holds the schema. `source/treesource.py` has no `init_*` function: `sources.init_sources()` calls `database.init_database()` first, which creates the file and any missing tables.
+- Every transaction goes through `database.session_scope()`. Never nest one inside another: the inner one waits for the only connection until the pool times out. Never do network I/O inside one (`socketio.emit`, `requests`, Firebase), because every other database user waits on the connection meanwhile. Read inside, emit after.
+- The file is `data/commondnd.db` in the repo in DEV, and `/data/commondnd.db` in TEST and PROD (`EnvironmentConfig.get_database_path`). `create_all` only adds missing tables, so delete the dev file after changing `tables.py`; there is no Alembic yet.
+- There is no Fly volume yet: `fly.toml` has no `[mounts]`, so on Fly the file is lost whenever the machine stops. Nothing written there survives until a volume is mounted at `/data` and the app runs on exactly one machine.
 
 ## Things that are easy to get wrong
 

@@ -35,6 +35,10 @@ def _build_engine():
 
     @event.listens_for(built_engine, "connect")
     def _set_connection_pragmas(dbapi_connection, _connection_record):
+        # Stops the sqlite3 driver from issuing BEGIN itself; _begin_transaction below
+        # does it instead. Outside a BEGIN every statement now autocommits, which is
+        # what these PRAGMAs and init_database's journal_mode need.
+        dbapi_connection.isolation_level = None
         # These do not persist in the file and must be set on every connection.
         # foreign_keys in particular defaults to OFF, which makes every ON DELETE
         # CASCADE in tables.py silently decorative.
@@ -44,6 +48,15 @@ def _build_engine():
         cursor.execute("PRAGMA synchronous=NORMAL")
         cursor.execute("PRAGMA temp_store=MEMORY")
         cursor.close()
+
+    @event.listens_for(built_engine, "begin")
+    def _begin_transaction(connection):
+        # Left to itself the sqlite3 driver opens a transaction only at the first
+        # INSERT, UPDATE or DELETE, so the SELECTs before it ran outside the transaction
+        # they were meant to guard, e.g. treesource's cycle check before a move. Opening
+        # it when SQLAlchemy starts one puts those reads inside. This is SQLAlchemy's
+        # documented recipe for SQLite.
+        connection.exec_driver_sql("BEGIN")
 
     return built_engine
 

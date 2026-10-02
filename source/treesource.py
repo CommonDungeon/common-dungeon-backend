@@ -280,8 +280,11 @@ def move_node(node_id, new_parent_id, new_sort_order=None, last_modified_by=None
         _assert_no_cycle(session, int(node_id), target_parent_id)
 
         node.parent_id = target_parent_id
+        # Excluded because this query autoflushes the new parent_id first, so the node
+        # would count itself, at its old sort_order, among its new siblings.
         node.sort_order = (
-            _next_sort_order(session, target_parent_id) if new_sort_order is None else int(new_sort_order)
+            _next_sort_order(session, target_parent_id, excluded_node_id=node.id)
+            if new_sort_order is None else int(new_sort_order)
         )
         node.updated_at = _now_millis()
         if last_modified_by is not None:
@@ -322,19 +325,24 @@ def reorder_children(parent_id, ordered_node_ids, last_modified_by=None):
                 child.last_modified_by_player_id = last_modified_by
 
 
-def delete_node(node_id) -> list[int]:
-    """Deletes a node and everything under it. Returns the ids that were removed, so the
-    caller can prune its own view and log what went. There is no undo."""
+def delete_node(node_id) -> list[dict]:
+    """Deletes a node and everything under it. Returns what was removed, bodies
+    included, with node_id first and every parent before its children, so the caller
+    can prune its own view and log what went. There is no undo."""
     with session_scope() as session:
         node = session.get(Node, int(node_id))
         if node is None:
             return []
         deleted_ids = _collect_subtree_ids(session, int(node_id))
+        # Read inside the delete's own transaction, so what is returned is exactly what
+        # the cascade below removes.
+        rows = session.execute(_select_nodes_with_body().where(Node.id.in_(deleted_ids))).all()
+        nodes_by_id = {node_data[NODE_FIELD_ID]: node_data for node_data in _rows_to_dicts(rows)}
         # Only this row is deleted here; the database's ON DELETE CASCADE removes the
         # descendants and every rule row. That needs PRAGMA foreign_keys=ON, which
         # db.database sets on every connection.
         session.delete(node)
-        return deleted_ids
+        return [nodes_by_id[deleted_id] for deleted_id in deleted_ids]
 
 
 def validate_tree() -> dict:
@@ -379,10 +387,11 @@ def validate_tree() -> dict:
 # ------------------------------------------------------------------------- internals
 
 
-def _next_sort_order(session, parent_id) -> int:
-    highest = session.execute(
-        select(func.max(Node.sort_order)).where(_parent_matches(parent_id))
-    ).scalar()
+def _next_sort_order(session, parent_id, excluded_node_id=None) -> int:
+    query = select(func.max(Node.sort_order)).where(_parent_matches(parent_id))
+    if excluded_node_id is not None:
+        query = query.where(Node.id != excluded_node_id)
+    highest = session.execute(query).scalar()
     return 0 if highest is None else int(highest) + 1
 
 
