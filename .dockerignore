@@ -1,0 +1,17 @@
+.git
+.github
+.idea
+.continue
+venv/
+__pycache__/
+**/__pycache__/
+.env
+.pre-commit-config.yaml
+
+# Never bake a local database into the image. In production the real one lives on the
+# Fly volume mounted at /data; a copy inside the image would only be dead weight, and
+# a relative path would make it dangerously easy to write to the wrong one.
+*.db
+*.db-wal
+*.db-shm
+data/

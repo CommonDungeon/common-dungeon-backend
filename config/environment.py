@@ -75,3 +75,19 @@ class EnvironmentConfig:
     @classmethod
     def should_use_test_data_sources(cls) -> bool:
         return cls.is_dev() or cls.is_test()
+
+    @classmethod
+    def get_database_path(cls) -> str:
+        """Absolute path of the SQLite database file for the current environment.
+
+        Unlike the Firebase sources, DEV and TEST do not share one store behind a
+        '/test' path prefix: test and prod are separate Fly apps with separate
+        volumes, so their databases are already physically separate files.
+
+        The path is always absolute. A relative path would silently write to the
+        container rootfs instead of the mounted volume, and be lost on every deploy.
+        """
+        if cls.is_dev():
+            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            return os.path.join(repo_root, 'data', 'commondnd.db')
+        return '/data/commondnd.db'

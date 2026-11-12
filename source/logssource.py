@@ -3,6 +3,7 @@ from model.addsessiondata import AddSessionData
 from model.tokenconversionresult import TokenConversionResult
 from datetime import datetime
 from model.tokenrarity import TokenRarity, token_rarity_to_name
+from source.sourcefields import NODE_FIELD_ID, NODE_FIELD_PARENT_ID, NODE_FIELD_NAME, RULE_FIELD_BODY
 
 global logs_ref
 global logs_path
@@ -198,6 +199,29 @@ def log_class_level_swap(
         'total_level_swaps': total_level_swaps
     }
     class_level_swaps_ref.update({
+        timestamp_key: log_dict
+    })
+    return log_dict
+
+
+def log_delete_rule(moderator_name: str, deleted_rules: list[dict]) -> dict:
+    # Milliseconds, unlike the other logs: two deletes in the same second would
+    # otherwise share a key, and the second would overwrite the first.
+    timestamp_key = str(int(datetime.now().timestamp() * 1000))
+    delete_rule_ref = db.reference(f'{logs_path}/delete_rule')
+    log_dict = {
+        'moderator_name': moderator_name,
+        'deleted_rules': [
+            {
+                'id': rule[NODE_FIELD_ID],
+                'parent_id': rule[NODE_FIELD_PARENT_ID],
+                'name': rule[NODE_FIELD_NAME],
+                'body': rule[RULE_FIELD_BODY]
+            }
+            for rule in deleted_rules
+        ]
+    }
+    delete_rule_ref.update({
         timestamp_key: log_dict
     })
     return log_dict

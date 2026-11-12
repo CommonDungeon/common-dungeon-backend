@@ -28,6 +28,7 @@ This document describes all available API endpoints, what they do, request forma
 | 400 | Bad request (invalid parameters) |
 | 401 | Unauthorized (invalid/missing token) |
 | 404 | Not found |
+| 413 | Request body too large: over 2 MB on any route, or over a route's own lower limit |
 | 417 | Missing or invalid required data |
 | 418 | Operation failed |
 | 422 | Unprocessable entity |
@@ -1056,6 +1057,210 @@ Get session logs within timestamp range.
 
 ---
 
+### Rules
+
+The rules document is a tree of rules: each rule has a name, its own text in `body`, and any number of child rules. A rule object has `id` (never reused after a delete), `parent_id` (`null` for a top-level rule), `node_type` (always `"Rule"`), `name`, `body` (`""` when the rule has no text of its own), `sort_order` (its position among its siblings, lowest first), `created_at` and `updated_at` (epoch milliseconds, UTC), and `created_by_player_id` and `last_modified_by_player_id` (the editor's Discord player ID, or `null` for a bot call that names no `player_id`). A rule's `name` is at most 100 characters once trimmed, and its `body` at most 3000, counted as Unicode code points: an emoji counts once, where JavaScript's `.length` counts it twice. `GET /get_rules_outline` and `GET /get_rules` return the top-level rules in order, each with a `children` array of rule objects nested the same way. Every `POST` route below answers 417 when the request body is not a JSON object, and 413 when the request body is larger than 64 KB.
+
+#### `GET /get_rules_outline`
+Get the whole rules tree without rule bodies, e.g. for a table of contents.
+
+- **Auth Required**: Regular
+- **Success Response** (200):
+```json
+[
+  {
+    "id": 1,
+    "parent_id": null,
+    "node_type": "Rule",
+    "name": "Combat",
+    "sort_order": 0,
+    "created_at": 1790918089621,
+    "updated_at": 1790918089621,
+    "created_by_player_id": "123456789012345678",
+    "last_modified_by_player_id": "123456789012345678",
+    "children": [...]
+  }
+]
+```
+
+---
+
+#### `GET /get_rules`
+Get the whole rules tree with every rule's `body`.
+
+- **Auth Required**: Regular
+- **Success Response** (200): Same shape as `GET /get_rules_outline`, with `body` on every rule
+
+---
+
+#### `GET /get_rule`
+Get one rule with its `body`, plus breadcrumbs showing where it sits in the tree.
+
+- **Auth Required**: Regular
+- **Query Parameters**:
+  - `rule_id` (required): Rule ID
+- **Success Response** (200):
+```json
+{
+  "id": 4,
+  "parent_id": 2,
+  "node_type": "Rule",
+  "name": "Ties",
+  "body": "The creature with the higher Dexterity acts first.",
+  "sort_order": 0,
+  "created_at": 1790918089621,
+  "updated_at": 1790918089621,
+  "created_by_player_id": "123456789012345678",
+  "last_modified_by_player_id": "123456789012345678",
+  "breadcrumbs": [
+    {"id": 1, "parent_id": null, "name": "Combat", ...},
+    {"id": 2, "parent_id": 1, "name": "Initiative", ...},
+    {"id": 4, "parent_id": 2, "name": "Ties", ...}
+  ]
+}
+```
+  - `breadcrumbs`: The rules from the top level down to and including this one, without `body`
+- **Error Responses**:
+  - 404: No rule with that ID
+  - 417: `rule_id` missing or not a rule ID
+
+---
+
+#### `POST /add_rule`
+Add a rule at the end of its parent's children, or at the end of the top level.
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "name": "Initiative",
+  "parent_id": 1,
+  "body": "Roll a d20 and add your Dexterity modifier."
+}
+```
+  - `name` (required, string): Trimmed of surrounding whitespace, then must not be blank.
+  - `parent_id` (optional, int): The parent rule's ID. Omit it or send `null` for a top-level rule.
+  - `body` (optional, string): Defaults to `""`.
+- **Success Response** (200): The new rule object, with `body`
+- **WebSocket Event**: Emits `refresh_rules` with the new rule's ID
+- **Error Responses**:
+  - 417: `name` not a string, `parent_id` neither a rule ID nor `null`, or `body` not a string
+  - 422: `name` is blank or longer than 100 characters, `body` is longer than 3000 characters, or the parent rule doesn't exist
+
+---
+
+#### `POST /change_rule_name`
+Rename a rule. Its `body` is left alone.
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "rule_id": 2,
+  "name": "Initiative order"
+}
+```
+  - `name` (required, string): Trimmed of surrounding whitespace, then must not be blank.
+- **Success Response** (200): The renamed rule object, with `body`
+- **WebSocket Event**: Emits `refresh_rules` with the rule's ID
+- **Error Responses**:
+  - 404: No rule with that ID
+  - 417: `rule_id` missing or not a rule ID, or `name` not a string
+  - 422: `name` is blank or longer than 100 characters
+
+---
+
+#### `POST /update_rule_body`
+Replace a rule's `body`.
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "rule_id": 2,
+  "body": "Roll a d20 and add your Dexterity modifier."
+}
+```
+  - `body` (required, string): The new text. Send `""` to clear it.
+- **Success Response** (200): The updated rule object, with `body`
+- **WebSocket Event**: Emits `refresh_rules` with the rule's ID
+- **Error Responses**:
+  - 404: No rule with that ID
+  - 417: `rule_id` missing or not a rule ID, or `body` not a string
+  - 422: `body` is longer than 3000 characters, or the node with that ID is not a rule
+
+---
+
+#### `POST /move_rule`
+Move a rule, together with everything under it, to the end of another rule's children or to the end of the top level. Use `POST /reorder_rules` to change its position after that.
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "rule_id": 3,
+  "parent_id": 5
+}
+```
+  - `parent_id` (required, int or null): The new parent rule's ID, or `null` for the top level. The key must be present.
+- **Success Response** (200): The moved rule object, with `body` and its new `parent_id` and `sort_order`
+- **WebSocket Event**: Emits `refresh_rules` with the rule's ID
+- **Error Responses**:
+  - 404: No rule with that ID
+  - 417: `rule_id` missing or not a rule ID, or `parent_id` missing or neither a rule ID nor `null`
+  - 422: The new parent doesn't exist, or is the rule itself or one of its descendants
+
+---
+
+#### `POST /reorder_rules`
+Set the order of one parent's children. `rule_ids` must list exactly that parent's current children, each once, in the new order. Anything else is refused and nothing changes.
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "parent_id": 1,
+  "rule_ids": [3, 2]
+}
+```
+  - `parent_id` (required, int or null): The parent rule's ID, or `null` to reorder the top-level rules. The key must be present.
+- **Success Response** (200):
+```json
+{
+  "message": "Rules reordered."
+}
+```
+- **WebSocket Event**: Emits `refresh_rules` with `rule_ids`
+- **Error Responses**:
+  - 417: `parent_id` missing or neither a rule ID nor `null`, or `rule_ids` not a list of rule IDs
+  - 422: `rule_ids` has duplicates, or isn't exactly the parent's current children
+
+---
+
+#### `POST /delete_rule`
+Delete a rule and every rule under it. There is no undo. The deleted rules, bodies included, are logged with the moderator's name.
+
+- **Auth Required**: Moderator
+- **Request Body**:
+```json
+{
+  "rule_id": 2
+}
+```
+- **Success Response** (200):
+```json
+{
+  "deleted_rule_ids": [2, 4]
+}
+```
+  - `deleted_rule_ids`: The deleted rule first, then every rule that was under it
+- **WebSocket Event**: Emits `refresh_rules` with the deleted rules' IDs
+- **Error Responses**:
+  - 404: No rule with that ID
+  - 417: `rule_id` missing or not a rule ID
+
+---
+
 ### Posts & Roles Permissions
 
 #### `GET /get_posts`
@@ -1718,6 +1923,7 @@ The server emits these WebSocket events:
 | Event | Description | Data |
 |-------|-------------|------|
 | `refresh_player_messages` | Emitted when session changes | `{"player_ids": ["id1", "id2"]}` |
+| `refresh_rules` | Emitted when rules are added, renamed, edited, moved, reordered or deleted | `{"rule_ids": [1, 2]}` |
 | `test_update_event` | Test event for debugging | Test message |
 
 ---
