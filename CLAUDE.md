@@ -12,7 +12,7 @@ There is no `requirements.txt`, `pyproject.toml`, or test suite. The dependency 
 
 ```
 python-dotenv firebase_admin gevent gevent-websocket Flask flask-cors flask-socketio
-authlib requests pcloud Flask-Limiter[redis] SQLAlchemy
+authlib requests pcloud Flask-Limiter[redis] SQLAlchemy alembic
 ```
 
 - Local run: `python main.py` (listens on `:8080`). Requires `serviceAccountKey.json` in repo root and a `.env` file with at minimum: `SECRET_KEY`, `FIREBASE_PROJECT`, Discord OAuth vars (`DISCORD_REDIRECT_URI` / `DEV_DISCORD_REDIRECT_URI` / `LOCAL_DISCORD_REDIRECT_URI`), `DISCORD_BOT_SECRET` / `TEST_DISCORD_BOT_SECRET`, `REDIS_URI` (prod only), `PCLOUD_USER` / `PCLOUD_PASS` (prod backup only), `BACKUP_PASSWORD` (gates `GET /download_all_data`).
@@ -61,10 +61,25 @@ Key conventions a new file must follow:
 
 The Element Tree, whose first use is the rules document (`request/rulesrequests.py`), is stored in SQLite through SQLAlchemy, not Firebase.
 
-- `db/database.py` builds the engine at import time, with a single pooled connection on purpose; `db/tables.py` holds the schema. `source/treesource.py` has no `init_*` function: `sources.init_sources()` calls `database.init_database()` first, which creates the file and any missing tables.
+- `db/database.py` builds the engine at import time, with a single pooled connection on purpose; `db/tables.py` holds the schema. `source/treesource.py` has no `init_*` function: `sources.init_sources()` calls `database.init_database()` first, which creates the file and migrates it to the newest Alembic revision.
 - `source/treesource.py` is generic over node types. Validation specific to one type, such as the rule name and body length limits, belongs in that type's request module (`request/rulesrequests.py`), not in treesource.
 - Every transaction goes through `database.session_scope()`. Never nest one inside another: the inner one waits for the only connection until the pool times out. Never do network I/O inside one (`socketio.emit`, `requests`, Firebase), because every other database user waits on the connection meanwhile. Read inside, emit after.
-- The file is `data/commondnd.db` in the repo in DEV, and `/data/commondnd.db` in TEST and PROD (`EnvironmentConfig.get_database_path`). `create_all` only adds missing tables, so delete the dev file after changing `tables.py`; there is no Alembic yet.
+- The file is `data/commondnd.db` in the repo in DEV, and `/data/commondnd.db` in TEST and PROD (`EnvironmentConfig.get_database_path`).
+- **Migrations** are Alembic revisions in `db/migrations/versions/`. `database.init_database()` upgrades the file to the newest one at every startup, in one transaction: a failing revision rolls back the whole run and stops the startup. They can't run in Fly's `release_command`, which runs in a temporary machine without the volume.
+  - Databases that `create_all` made before Alembic (dev, test and prod had one each) are stamped with the baseline revision `ae9ab685406f` instead, never re-created. The stamp happens only if their schema is exactly the baseline's. Otherwise the startup stops and the file stays as it is.
+  - A database at a revision this code doesn't have, migrated by a newer deploy, also stops the startup. Rolling back past a revision therefore needs a downgrade, or a restored backup, before the old image is deployed.
+- **SQLite and batch mode**: SQLite can alter little in place, so `env.py` sets `render_as_batch=True`, and a change to an existing table rebuilds it: create a copy, copy the rows, drop the old table, rename the copy. The rebuild finds constraints by name, which is why `tables.py` names them all.
+  - Migrations run with foreign keys off, or dropping `node` would cascade-delete every rule. `PRAGMA foreign_key_check` runs before the commit instead (`database.migration_connection`).
+  - A rebuild loses `AUTOINCREMENT`. For `node`, and any other table that has it, pass `table_kwargs={'sqlite_autoincrement': True}` to `batch_alter_table`; without it the run is rolled back. The id counter is restored automatically.
+- **A new revision:**
+  1. Change `db/tables.py`, naming every constraint and index.
+  2. Start the app once (`venv/bin/python main.py`), so the dev database is at the newest revision.
+  3. Run `venv/bin/alembic revision --autogenerate -m "<what changes>"` from the repo root. It compares `tables.py` with the dev database and writes `db/migrations/versions/<date>_<rev>_<slug>.py`.
+  4. Read the file and fix it. Autogenerate misses changed CHECK constraints, `AUTOINCREMENT` and server defaults, and turns a rename into a drop plus an add, which loses the data. Data changes are written by hand (`op.execute`, `op.get_bind()`).
+  5. Run `venv/bin/python tools/check_migrations.py`. It checks that the migrations alone build the same schema as `create_all`, statement by statement. If only the order of constraints differs, list them in the revision in `tables.py`'s order.
+  6. Start the app again to apply the revision to dev.
+  7. Before deploying, take a consistent snapshot of the target database (sqlite3 backup API, not a file copy) and run `venv/bin/python tools/check_migrations.py --upgrade-copy <snapshot>`. That check expects no change at all, so for a revision that changes something, read its output as a report.
+- **The command line** (`venv/bin/alembic`, set up in `alembic.ini`) works on the database `CURRENT_ENV` selects, like the app. Use it for `revision`, `check`, `history`, `current` and `upgrade <from>:<to> --sql`. Leave `upgrade` to the startup: only the startup stamps a `create_all` database. Never `downgrade` a database that matters without a backup: the baseline's downgrade drops every rule.
 - On Fly the file lives on a volume named `commondnd_data`, mounted at `/data` by `[mounts]` in `fly.toml`: test's is in `fra`, prod's in `ams`. `fly deploy` doesn't create volumes, so a new app needs `fly volumes create` first. A volume serves one machine, so each app must run exactly one: a second machine would get a separate volume and a separate database. Fly snapshots volumes daily and keeps them 5 days, but nothing else backs the file up yet; the pCloud backup covers Firebase only.
 
 ## Things that are easy to get wrong
