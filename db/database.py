@@ -7,6 +7,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import QueuePool
 import os
 import re
+import sqlite3
+import tempfile
 
 from config.environment import EnvironmentConfig
 
@@ -98,6 +100,38 @@ def session_scope():
         raise
     finally:
         session.close()
+
+
+def backup_bytes():
+    """A consistent copy of the whole database, as the bytes of a standalone SQLite file.
+
+    Copying the file itself isn't safe: in WAL mode the newest commits sit in the -wal
+    file (on the test app, all of them did), and a write during the copy would tear it.
+    SQLite's backup API reads both, as one snapshot. It runs on the single pooled
+    connection, which the pool hands out only between transactions, so it never sees half
+    of one, and no write can happen until it's done. That takes milliseconds: it copies
+    local pages, with no network I/O. The bytes are returned with no transaction or
+    connection held, so the caller may upload them.
+    """
+    with tempfile.TemporaryDirectory() as directory:
+        copy_path = os.path.join(directory, 'backup.db')
+        copy_connection = sqlite3.connect(copy_path)
+        try:
+            raw_connection = engine.raw_connection()
+            try:
+                raw_connection.driver_connection.backup(copy_connection)
+            finally:
+                raw_connection.close()
+            # The copy keeps the WAL flag from the original's header, so opening it
+            # would create -wal and -shm files next to it. DELETE makes it one file.
+            copy_connection.execute('PRAGMA journal_mode=DELETE')
+            check = copy_connection.execute('PRAGMA quick_check').fetchall()
+            if check != [('ok',)]:
+                raise RuntimeError(f'The copy of {EnvironmentConfig.get_database_path()} failed quick_check: {check}')
+        finally:
+            copy_connection.close()
+        with open(copy_path, 'rb') as copy_file:
+            return copy_file.read()
 
 
 @contextmanager
