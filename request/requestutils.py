@@ -70,6 +70,7 @@ def execute_regular_request(action):
 def execute_backup_request(action):
     token = extract_token()
     expected = os.getenv('BACKUP_PASSWORD')
+
     if token and expected and token == expected:
         return action()
     return jsonify({'message': 'Unauthorized request.'}), 401
