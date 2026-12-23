@@ -1,53 +1,44 @@
-"""Check a replacement magic item catalog (Firebase `all_items2`) before it goes live.
+"""Check a replacement magic item catalog before tools/import_items.py imports it.
 
 Run from the repo root with the project venv:
 
-    venv/bin/python tools/check_items_json.py NEW.json [--old OLD.json | --old firebase] [--env prod|test]
+    venv/bin/python tools/check_items_json.py NEW [--old OLD] [--env prod|test]
 
-NEW.json may be in any of these shapes:
-  - the catalog itself: {"<name>": {item}, ...} or [{item}, ...]
-  - a wrapper holding it: {"all_items2": ...} (a Firebase export), or any other single key such as
-    {"items": ...} or {"items_2026": ...}
-  - a full Firebase dump (`GET /download_all_data`, the pCloud backups): its root `all_items2` is used
-  - a 5etools item file ({"item": [...], "itemGroup": [...]}): converted with the same steps as
-    `itemssource.init_in_firebase`, then checked like the others
+NEW is the new catalog and OLD the current data, each in any of the shapes tools/import_items.py takes: a
+catalog JSON, a Firebase export or full dump, a 5etools item file, `firebase` for the live all_items2
+(read-only; needs `.env` and `serviceAccountKey.json`), or `sqlite:<path>` for the item table of a database
+file (read-only). A full dump or `firebase` as OLD also brings player inventories, reserved items and the
+current magic shop, which are cross-checked as well. `all_items2` is read from the root for both
+environments; `--env` only picks whose players and magic shop to look at.
 
-OLD is the current data, in the same shapes, or `firebase` to read the live database (read-only; needs
-`.env` and `serviceAccountKey.json`). A full dump or `firebase` also brings player inventories, reserved
-items and the current magic shop, which are cross-checked as well. `all_items2` is read from the root
-for both environments, as the app does; `--env` only picks whose players and magic shop to look at.
-
-The new catalog is checked against the shop rules of step 8 of docs/item-catalog-migration-plan.md, not
-today's code: the static shop sells the items that are always_available and not banned, the random magic
-shop draws from every other item that isn't banned, and banned items are in neither. rarity_level (minor
-or major) no longer picks the shop; it only sets the token price. So an item that isn't banned needs one
-of the 5 rarities and minor or major, while a banned item may have any rarity and an empty rarity_level. Every common
-that isn't banned is always_available, minor or major, so commons are in the static shop and never in the random shop
-(plan Q12). Every minor item starts out always_available (Q15).
-'artifact' is a valid rarity, but has no token price yet, so only banned items may have it.
-OLD is read with today's rules (minor or always_available: static shop; major: random shop), so the
-comparison shows what moves between the shops.
+The new catalog is checked against the shop rules in provider/itemsprovider.py: the static shop sells the
+items that are always_available and not banned, the random magic shop draws from every other item that isn't
+banned, and banned items are in neither. rarity_level (minor or major) doesn't pick the shop; it only sets
+the token price. So an item that isn't banned needs one of the 5 rarities and minor or major, while a banned
+item may have any rarity and an empty rarity_level. Every common that isn't banned is always_available, minor
+or major, so commons are in the static shop and never in the random shop (plan Q12). Every minor item starts
+out always_available (Q15).
+'artifact' is a valid rarity, but has no token price, so only banned items may have it (Q13).
+A Firebase OLD is read with the shop rules it was made for (minor or always_available: static shop; major:
+random shop), so the comparison shows what moves between the shops. A `sqlite:` OLD is read with the new ones.
 
 Three groups of checks:
-  1. Format: every item has the fields and types the code reads, its name works as a Firebase key,
-     no duplicates.
-  2. Dry run: the catalog goes into an in-memory stand-in for Firebase and through the app's own code,
-     with the item lists replaced by step 8's filters: the item endpoints, the static shop, magic shop
-     generation and the item messages.
+  1. Format: every item has the fields and types the code reads, and its name is there and unique.
+  2. Dry run: the catalog is imported into a scratch SQLite database and goes through the app's own code: the
+     item lists, the static shop, magic shop generation and the item messages. An in-memory stand-in for
+     Firebase holds the generated magic shop.
   3. Comparison with OLD: removed, added and renamed items, changed fields, hand-curated data that
      would be lost, what moves between the shops, and items players hold that would leave the catalog.
 
 Exit status: 0 when nothing would break (warnings allowed), 1 when there are errors, 2 on bad input.
-Nothing is written to Firebase.
+Nothing is written to Firebase or to the app's database.
 """
 
 from __future__ import annotations
 
 import argparse
-import copy
 import difflib
 import json
-import os
 import random
 import re
 import sys
@@ -59,37 +50,36 @@ from typing import Optional
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from tools import scratch  # noqa: E402
+
+scratch.use_scratch_database()  # before the imports below, which connect the app to its database
+
 from controller import magicshop, staticshop  # noqa: E402
 from provider import itemsprovider, magicshopprovider  # noqa: E402
-from source import itemssource, magicshopsource  # noqa: E402
+from source import itemssource, itemtablesource, magicshopsource  # noqa: E402
 from source.sourcefields import (  # noqa: E402
     ITEM_FIELD_ALWAYS_AVAILABLE, ITEM_FIELD_ATTUNEMENT, ITEM_FIELD_BANNED, ITEM_FIELD_CONSUMABLE,
     ITEM_FIELD_DESCRIPTION, ITEM_FIELD_NAME, ITEM_FIELD_OFFICIAL, ITEM_FIELD_PRICE, ITEM_FIELD_RARITY,
     ITEM_FIELD_RARITY_LEVEL, ITEM_FIELD_VARIANTS,
 )
+from tools.import_items import PLUS_4, SQLITE_PREFIX, Dataset, InputError, index_by_name, load_dataset  # noqa: E402
 from util import itemutils, utils  # noqa: E402
+from util.utils import ARTIFACT, RARITIES, RARITY_LEVELS  # noqa: E402
 
 ERROR, WARN, NOTE = "ERROR", "WARN", "NOTE"
 LEVEL_ORDER = {ERROR: 0, WARN: 1, NOTE: 2}
 DETAIL_LIMIT = 15
 
-RARITIES = (utils.COMMON, utils.UNCOMMON, utils.RARE, utils.VERY_RARE, utils.LEGENDARY)  # the ones with a token price
-ARTIFACT = "artifact"  # an official rarity the catalog may store (plan Q13); no token price yet, so banned only
-RARITY_LEVELS = (utils.TYPE_MINOR, utils.TYPE_MAJOR)
 STRING_FIELDS = (ITEM_FIELD_NAME, ITEM_FIELD_DESCRIPTION, ITEM_FIELD_PRICE, ITEM_FIELD_RARITY, ITEM_FIELD_RARITY_LEVEL)
-REQUIRED_FIELDS = STRING_FIELDS + (ITEM_FIELD_ATTUNEMENT,)
+REQUIRED_FIELDS = (ITEM_FIELD_NAME, ITEM_FIELD_DESCRIPTION, ITEM_FIELD_PRICE, ITEM_FIELD_RARITY, ITEM_FIELD_ATTUNEMENT)
 OPTIONAL_BOOL_FIELDS = (ITEM_FIELD_CONSUMABLE, ITEM_FIELD_OFFICIAL, ITEM_FIELD_BANNED, ITEM_FIELD_ALWAYS_AVAILABLE)
-KNOWN_FIELDS = set(REQUIRED_FIELDS) | set(OPTIONAL_BOOL_FIELDS) | {ITEM_FIELD_VARIANTS}
-
-FIREBASE_KEY_FORBIDDEN = set(".$#[]/")
-FIREBASE_KEY_MAX_BYTES = 768
+KNOWN_FIELDS = set(REQUIRED_FIELDS) | set(STRING_FIELDS) | set(OPTIONAL_BOOL_FIELDS) | {ITEM_FIELD_VARIANTS}
 
 # Highest character level of each tier, i.e. what makes generate_random_shop_list draw that rarity.
 SHOP_LEVEL_FOR_RARITY = {utils.UNCOMMON: 4, utils.RARE: 9, utils.VERY_RARE: 14, utils.LEGENDARY: 20}
 SHOP_SIZE = magicshop.SHOP_MAX_NUMBER_OF_ITEMS
 SHOP_MAX_PARTY = SHOP_SIZE - 1  # generate_random_shop_list refuses 20 or more character levels
 SHOP_TYPICAL_PARTY = 6
-PLUS_4 = re.compile(r"\+\s*4")  # same pattern generate_random_shop_list uses to skip +4 legendaries
 GLUED_SENTENCES = re.compile(r"[a-z][.!?][A-Z]")  # "an action.If the bag": no description in the 2026-10 catalog has it
 
 
@@ -100,33 +90,32 @@ def is_true(item: dict, field_name: str) -> bool:
 
 
 def in_static_shop(item: dict) -> bool:
-    """Step 8's rule."""
+    """itemsprovider.get_static_shop_items, for a catalog that isn't in the item table."""
     return is_true(item, ITEM_FIELD_ALWAYS_AVAILABLE) and not is_true(item, ITEM_FIELD_BANNED)
 
 
 def in_random_pool(item: dict) -> bool:
-    """Step 8's rule: what the magic shop is given to draw from."""
+    """itemsprovider.get_random_shop_pool, for a catalog that isn't in the item table."""
     return not is_true(item, ITEM_FIELD_ALWAYS_AVAILABLE) and not is_true(item, ITEM_FIELD_BANNED)
 
 
 def old_in_static_shop(item: dict) -> bool:
-    """Today's itemssource.get_all_static_shop_items: it doesn't check 'banned'."""
+    """The rule Firebase's all_items2 was made for: it doesn't check 'banned'."""
     return item.get(ITEM_FIELD_RARITY_LEVEL) == utils.TYPE_MINOR or is_true(item, ITEM_FIELD_ALWAYS_AVAILABLE)
 
 
 def old_in_random_pool(item: dict) -> bool:
-    """Today's get_all_major_items, minus what generate_random_shop_list skips first."""
-    return item.get(ITEM_FIELD_RARITY_LEVEL) == utils.TYPE_MAJOR and in_random_pool(item)
+    """The rule Firebase's all_items2 was made for: the shop also skipped legendaries named '+4'."""
+    rarity = item.get(ITEM_FIELD_RARITY)
+    skipped = isinstance(rarity, str) and rarity.casefold() == utils.LEGENDARY \
+        and PLUS_4.search(item.get(ITEM_FIELD_NAME, ""))
+    return item.get(ITEM_FIELD_RARITY_LEVEL) == utils.TYPE_MAJOR and in_random_pool(item) and not skipped
 
 
 def drawable(item: dict) -> bool:
-    """Whether generate_random_shop_list can draw an item of its pool: it never draws commons (today and plan Q12), it
-    skips +4 legendaries, and an item that can't be priced breaks it."""
-    rarity = item.get(ITEM_FIELD_RARITY)
-    rarity = rarity.casefold() if isinstance(rarity, str) else rarity
-    if rarity not in RARITIES or rarity == utils.COMMON or not priceable(item):
-        return False
-    return not (rarity == utils.LEGENDARY and PLUS_4.search(item.get(ITEM_FIELD_NAME, "")))
+    """Whether generate_random_shop_list can draw an item of its pool: it never draws commons (plan Q12), and an item
+    that can't be priced breaks it."""
+    return priceable(item) and not is_common(item)
 
 
 def is_common(item: dict) -> bool:
@@ -139,10 +128,6 @@ def priceable(item: dict) -> bool:
     rarity, rarity_level = item.get(ITEM_FIELD_RARITY), item.get(ITEM_FIELD_RARITY_LEVEL)
     return isinstance(rarity, str) and rarity.casefold() in RARITIES \
         and isinstance(rarity_level, str) and rarity_level.casefold() in RARITY_LEVELS
-
-
-class InputError(Exception):
-    pass
 
 
 # ---------------------------------------------------------------- report
@@ -202,167 +187,7 @@ class Issues:
             report.add(level, f"{message} ({len(details)})", details)
 
 
-# ---------------------------------------------------------------- loading
-
-@dataclass
-class Dataset:
-    label: str
-    shape: str
-    entries: list[tuple[Optional[str], object]]  # (key in the JSON, or None for list entries; raw item)
-    dump: Optional[dict] = None  # the whole Firebase tree, when the input was a full dump
-    converted: bool = False  # converted from a 5etools file
-    notes: list[str] = field(default_factory=list)
-    conversion_errors: list[str] = field(default_factory=list)
-
-
-def load_dataset(source: str, env: str) -> Dataset:
-    duplicate_keys: list[str] = []
-
-    def remember_duplicate_keys(pairs):
-        seen = set()
-        for key, _ in pairs:
-            if key in seen:
-                duplicate_keys.append(key)
-            seen.add(key)
-        return dict(pairs)
-
-    if source == "firebase":
-        data = fetch_from_firebase(env)
-    else:
-        path = Path(source)
-        if not path.is_file():
-            raise InputError(f"{source}: no such file")
-        try:
-            with path.open(encoding="utf-8") as file:
-                data = json.load(file, object_pairs_hook=remember_duplicate_keys)
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise InputError(f"{source}: not valid JSON: {exc}")
-
-    dataset = unwrap(source, data)
-    if source == "firebase":
-        dataset.shape = f"live database, read-only, players from {env}"
-    if duplicate_keys:
-        dataset.notes.append(
-            "The file repeats these object keys; JSON keeps only the last value of each, so the earlier "
-            f"ones are silently gone: {', '.join(repr(k) for k in sorted(set(duplicate_keys)))}")
-    return dataset
-
-
-def unwrap(label: str, data) -> Dataset:
-    if isinstance(data, dict) and isinstance(data.get("item"), list):
-        converted, errors = convert_5etools(data)
-        dataset = Dataset(label, "5etools item file, converted as itemssource.init_in_firebase does",
-                          [(None, item) for item in converted], converted=True)
-        dataset.conversion_errors = errors
-        return dataset
-    dump = None
-    shape = None
-    catalog = data
-    if isinstance(data, dict) and "all_items2" in data:
-        dump = data if len(data) > 1 else None
-        shape = "full Firebase dump (root all_items2)" if dump else '{"all_items2": ...} export'
-        catalog = data["all_items2"]
-    elif isinstance(data, dict) and len(data) == 1 and looks_like_catalog(next(iter(data.values()))):
-        key = next(iter(data))
-        shape = f'{{"{key}": ...}} wrapper'
-        catalog = data[key]
-
-    if isinstance(catalog, dict):
-        entries = list(catalog.items())
-        if entries and sum(isinstance(v, dict) for _, v in entries) < len(entries) / 2:
-            raise InputError(f"{label}: a JSON object, but its values aren't items. Expected a catalog keyed by "
-                             "name, a list of items, or one of the wrappers listed in --help.")
-        shape = shape or "catalog keyed by name"
-    elif isinstance(catalog, list):
-        entries = [(None, item) for item in catalog if item is not None]
-        shape = (shape + ", as a list") if shape else "list of items"
-    else:
-        raise InputError(f"{label}: no item catalog found (top level is {type(data).__name__})")
-    return Dataset(label, shape, entries, dump=dump)
-
-
-def looks_like_catalog(value) -> bool:
-    """A list of objects, or an object whose values are mostly objects (an item's own values mostly aren't)."""
-    values = value if isinstance(value, list) else list(value.values()) if isinstance(value, dict) else []
-    return bool(values) and sum(isinstance(v, dict) for v in values) >= len(values) / 2
-
-
-def convert_5etools(data: dict) -> tuple[list, list[str]]:
-    """The steps of itemssource.init_in_firebase minus the Firebase write, item by item so a crash names its item."""
-    converted: list = []
-    errors: list[str] = []
-    for item in data.get("item") or []:
-        try:
-            itemssource.append_new_item(converted, item)
-        except Exception as exc:
-            errors.append(f"{describe_raw(item)}: {type(exc).__name__}: {exc}")
-    for group in data.get("itemGroup") or []:
-        try:
-            if itemssource.field_items in group and len(group[itemssource.field_items]) > 0 \
-                    and itemssource.field_entries in group:
-                for specific_name in group[itemssource.field_items]:
-                    item_copy = copy.deepcopy(group)
-                    item_copy[itemssource.field_name] = specific_name.split("|")[0]
-                    itemssource.append_new_item(converted, item_copy)
-        except Exception as exc:
-            errors.append(f"group {describe_raw(group)}: {type(exc).__name__}: {exc}")
-    converted.extend(itemssource.manually_inserted_items())
-    return converted, errors
-
-
-def describe_raw(item) -> str:
-    return repr(item.get("name")) if isinstance(item, dict) else f"<{type(item).__name__}>"
-
-
-def fetch_from_firebase(env: str) -> dict:
-    """Reads the catalog and the data that holds item copies. Only .get() calls; the app is deleted afterwards."""
-    import firebase_admin
-    from dotenv import load_dotenv
-    from firebase_admin import db
-    import firebase
-
-    load_dotenv(REPO_ROOT / ".env")
-    project = os.getenv("FIREBASE_PROJECT")
-    if not project:
-        raise InputError("FIREBASE_PROJECT isn't set (.env)")
-    working_directory = os.getcwd()
-    os.chdir(REPO_ROOT)  # firebase.init_firebase reads serviceAccountKey.json from the working directory
-    try:
-        firebase.init_firebase(project)
-    finally:
-        os.chdir(working_directory)
-    try:
-        prefix = "/test" if env == "test" else ""
-        data = {"all_items2": db.reference("all_items2").get()}
-        player_data = {path: db.reference(f"{prefix}/{path}").get()
-                       for path in ("players", "player_inventories", "magic_shop_items")}
-        if env == "test":
-            data["test"] = player_data
-        else:
-            data.update(player_data)
-        return data
-    finally:
-        firebase_admin.delete_app(firebase_admin.get_app())
-
-
-def index_by_name(entries) -> dict:
-    """{name: item} for every object with a string name; a later duplicate replaces an earlier one, as a write would."""
-    return {item[ITEM_FIELD_NAME]: item for _, item in entries
-            if isinstance(item, dict) and isinstance(item.get(ITEM_FIELD_NAME), str)}
-
-
 # ---------------------------------------------------------------- 1. format
-
-def firebase_key_problem(name: str) -> Optional[str]:
-    forbidden = sorted({c for c in name if c in FIREBASE_KEY_FORBIDDEN})
-    if forbidden:
-        return f"contains {' '.join(forbidden)}"
-    if any(ord(c) < 32 or ord(c) == 127 for c in name):
-        return "contains a control character (newline, tab, ...)"
-    if len(name.encode("utf-8")) > FIREBASE_KEY_MAX_BYTES:
-        return f"longer than {FIREBASE_KEY_MAX_BYTES} bytes"
-    return None
-
 
 def check_format(dataset: Dataset, report: Report) -> tuple[dict, set]:
     """Returns the catalog as it would be stored ({name: item}) and the names of the items that have errors."""
@@ -385,7 +210,7 @@ def check_format(dataset: Dataset, report: Report) -> tuple[dict, set]:
             continue
         name = item.get(ITEM_FIELD_NAME)
         if not isinstance(name, str) or not name.strip():
-            issues.add(ERROR, "Items without a usable name (the name is the Firebase key and the lookup key)",
+            issues.add(ERROR, "Items without a usable name (items are matched and bought by name)",
                        f"{where}: name = {name!r}")
             continue
 
@@ -393,10 +218,8 @@ def check_format(dataset: Dataset, report: Report) -> tuple[dict, set]:
         versions_by_name[name].append(item)
         by_casefold[name.casefold()].add(name)
 
-        key_problem = firebase_key_problem(name)
-        if key_problem:
-            issues.add(ERROR, "Names that can't be Firebase keys (the catalog is stored as {name: item})",
-                       f"{name!r}: {key_problem}")
+        if any(ord(c) < 32 or ord(c) == 127 for c in name):
+            issues.add(ERROR, "Names with a control character (newline, tab, ...)", repr(name))
         if key is not None and key != name:
             issues.add(WARN, "JSON key differs from the item's name; the item would be stored under its name",
                        f"key {key!r}, name {name!r}")
@@ -405,8 +228,7 @@ def check_format(dataset: Dataset, report: Report) -> tuple[dict, set]:
 
         for field_name in REQUIRED_FIELDS:
             if item.get(field_name) is None:
-                issues.add(ERROR, f"Missing '{field_name}' (the code reads item['{field_name}'] and would crash)",
-                           name)
+                issues.add(ERROR, f"Missing '{field_name}': the item table refuses the item without it", name)
         for field_name in STRING_FIELDS:
             value = item.get(field_name)
             if value is not None and not isinstance(value, str):
@@ -417,8 +239,7 @@ def check_format(dataset: Dataset, report: Report) -> tuple[dict, set]:
         for field_name in OPTIONAL_BOOL_FIELDS:
             value = item.get(field_name)
             if value is not None and not isinstance(value, bool):
-                issues.add(ERROR, f"'{field_name}' must be true or false (a string like \"false\" counts as true, "
-                                  "and Firebase queries for true don't match it)", f"{name}: {value!r}")
+                issues.add(ERROR, f"'{field_name}' must be true or false", f"{name}: {value!r}")
 
         banned = is_true(item, ITEM_FIELD_BANNED)
         rarity = item.get(ITEM_FIELD_RARITY)
@@ -439,6 +260,8 @@ def check_format(dataset: Dataset, report: Report) -> tuple[dict, set]:
             elif rarity not in RARITIES:
                 issues.add(NOTE, "Rarity isn't lowercase: the importer lowercases it", f"{name}: {rarity!r}")
         rarity_level = item.get(ITEM_FIELD_RARITY_LEVEL)
+        if rarity_level is None:
+            rarity_level = ""  # the importer stores both as null
         if isinstance(rarity_level, str) and rarity_level not in RARITY_LEVELS:
             if rarity_level.casefold() in RARITY_LEVELS:
                 issues.add(NOTE, "rarity_level isn't lowercase: the importer lowercases it", f"{name}: {rarity_level!r}")
@@ -487,75 +310,29 @@ def check_format(dataset: Dataset, report: Report) -> tuple[dict, set]:
     for name in sorted(n for n, versions in versions_by_name.items() if len(versions) > 1):
         versions = versions_by_name[name]
         detail = f"{name} ({len(versions)}x)"
-        if all(v == versions[0] for v in versions):
-            issues.add(NOTE, "Listed more than once, identically; stored once", detail)
-        elif dataset.converted:
+        if dataset.converted:
             issues.add(WARN, "Same name more than once with different data (5etools lists some items in several "
-                             "books); init_in_firebase keeps the last one", detail)
+                             "books); the last one is imported", detail)
         else:
-            issues.add(ERROR, "Same name more than once with different data: the name is the Firebase key, so "
-                              "only the last one would survive", detail)
+            issues.add(ERROR, "Same name more than once: the importer refuses them", detail)
     for names in by_casefold.values():
         if len(names) > 1:
-            issues.add(WARN, "Names that differ only in capitalization", " / ".join(sorted(names)))
+            issues.add(ERROR, "Names that differ only in capitalization: the importer refuses them",
+                       " / ".join(sorted(names)))
     issues.flush(report)
     for field_name, names in sorted(unknown_fields.items()):
-        report.add(WARN, f"Unknown field '{field_name}' on {len(names)} items: stored and sent to clients by "
-                         "/get_all_items, ignored by the backend", names)
+        report.add(WARN, f"Unknown field '{field_name}' on {len(names)} items: the importer drops it", names)
 
     catalog = index_by_name(dataset.entries)
     if not catalog:
         report.add(ERROR, "No items found")
     else:
         size_kb = len(json.dumps(catalog, ensure_ascii=False).encode("utf-8")) / 1024
-        report.add(NOTE, f"{len(catalog)} items, {size_kb:.0f} KB as a single Firebase write")
+        report.add(NOTE, f"{len(catalog)} items, {size_kb:.0f} KB of JSON")
     return catalog, bad
 
 
 # ---------------------------------------------------------------- 2. dry run
-
-def firebase_normalize(value):
-    """What Firebase keeps of a written value: nulls and empty objects or arrays disappear."""
-    if isinstance(value, dict):
-        kept = {k: firebase_normalize(v) for k, v in value.items()}
-        kept = {k: v for k, v in kept.items() if v is not None}
-        return kept or None
-    if isinstance(value, list):
-        kept = [firebase_normalize(v) for v in value]
-        return kept if any(v is not None for v in kept) else None
-    return value
-
-
-class FakeRef:
-    """In-memory stand-in for the firebase_admin.db.Reference calls the item and shop code makes."""
-
-    def __init__(self, value=None):
-        self.value = value
-
-    def get(self):
-        return copy.deepcopy(self.value)
-
-    def set(self, value):
-        self.value = firebase_normalize(json.loads(json.dumps(value)))
-
-    def order_by_child(self, child: str):
-        return FakeQuery(self, child)
-
-
-class FakeQuery:
-    def __init__(self, ref: FakeRef, child: str):
-        self.ref, self.child, self.wanted = ref, child, None
-
-    def equal_to(self, wanted):
-        self.wanted = wanted
-        return self
-
-    def get(self):
-        # Firebase compares typed values: true never matches "true" or 1 (Python's 1 == True would).
-        return {key: copy.deepcopy(value) for key, value in (self.ref.value or {}).items()
-                if isinstance(value, dict) and self.child in value
-                and type(value[self.child]) is type(self.wanted) and value[self.child] == self.wanted}
-
 
 def short_exception(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
@@ -569,29 +346,22 @@ def dry_run(catalog: dict, bad: set, report: Report, shop_runs: int):
         report.add(ERROR, "Nothing left to dry-run")
         return
 
-    itemssource.items_ref_2 = FakeRef()
-    itemssource.items_ref_2.set(items)
-    magicshopsource.shop_ref = FakeRef()
-    magicshopsource.last_shop_date = FakeRef()
-
-    def select(matches):
-        return sorted((item for item in itemssource.items_ref_2.get().values() if matches(item)),
-                      key=lambda item: item[ITEM_FIELD_NAME])
-
-    # Step 8's filters in place of today's Firebase queries. The magic shop reads get_all_major_items, so that
-    # one becomes the random shop's pool.
-    itemssource.get_all_static_shop_items = lambda: select(in_static_shop)
-    itemssource.get_all_major_items = lambda: select(in_random_pool)
-    itemssource.get_all_minor_items = lambda: select(lambda item: item.get(ITEM_FIELD_RARITY_LEVEL) == utils.TYPE_MINOR)
-    itemsprovider.invalidate_item_caches()
+    refused = itemtablesource.import_catalog(list(items.values()), dry_run=False)["refused"]
+    if refused:
+        report.add(ERROR, f"The item table refuses these items, so nothing can be imported ({len(refused)})",
+                   [f"{name}: {reason}" for name, reason in refused])
+        return
+    magicshopsource.shop_ref = scratch.FakeRef()
+    magicshopsource.last_shop_date = scratch.FakeRef()
     random.seed(20261112)
 
     issues = Issues()
     counts = {}
-    for label, read in (("all items (GET /get_all_items)", itemssource.get_all_items),
-                        ("static shop: always_available, not banned", itemssource.get_all_static_shop_items),
-                        ("random shop pool: not always_available, not banned", itemssource.get_all_major_items),
-                        ("banned: in neither shop", lambda: select(lambda item: is_true(item, ITEM_FIELD_BANNED)))):
+    for label, read in (("all items (GET /get_all_items)", itemtablesource.get_items),
+                        ("static shop: always_available, not banned", itemsprovider.get_static_shop_items),
+                        ("random shop pool: not always_available, not banned",
+                         lambda: itemsprovider.get_random_shop_pool(RARITIES)),
+                        ("banned: in neither shop", lambda: itemtablesource.get_items(banned=True))):
         try:
             counts[label] = len(read())
         except Exception as exc:
@@ -599,7 +369,8 @@ def dry_run(catalog: dict, bad: set, report: Report, shop_runs: int):
     if counts:
         report.add(NOTE, "Items per list", [f"{label}: {n}" for label, n in counts.items()])
 
-    for name, data in itemssource.items_ref_2.get().items():
+    for data in itemtablesource.get_items():
+        name = data[ITEM_FIELD_NAME]
         if is_true(data, ITEM_FIELD_BANNED) and not priceable(data):
             continue  # reported in the format section; no shop gets it
         try:
@@ -613,7 +384,7 @@ def dry_run(catalog: dict, bad: set, report: Report, shop_runs: int):
             issues.add(ERROR, "Items the backend can't load or describe", f"{name}: {short_exception(exc)}")
 
     try:
-        static_shop = itemsprovider.get_all_static_shop_items_data()
+        static_shop = itemsprovider.get_static_shop_items()
     except Exception as exc:
         issues.add(ERROR, "The static shop doesn't load", short_exception(exc))
         static_shop = []
@@ -637,25 +408,19 @@ def dry_run(catalog: dict, bad: set, report: Report, shop_runs: int):
 def check_magic_shop(issues: Issues, report: Report, shop_runs: int):
     drawable: Counter = Counter()
     try:
-        pool = itemsprovider.get_all_major_items()
+        pool = itemsprovider.get_random_shop_pool(RARITIES)
     except Exception as exc:
         issues.add(ERROR, "The magic shop can't load its pool", short_exception(exc))
         return
-    never_drawn = []
     for item in pool:
-        rarity = item.rarity.rarity
-        if rarity == utils.COMMON:
-            continue  # never drawn; a common in the pool is already an error (plan Q12)
-        if rarity == utils.LEGENDARY and PLUS_4.search(item.name):
-            never_drawn.append(item.name)
-            continue
-        drawable[rarity] += 1
-    report.add(NOTE, "Items the random magic shop can draw (its pool minus +4 legendaries); a shop has "
+        drawable[item.rarity.rarity] += 1
+    report.add(NOTE, "Items the random magic shop can draw (its pool); a shop has "
                      f"{SHOP_SIZE} items and each character needs one of their tier. Commons are never drawn",
                [f"{rarity}: {drawable[rarity]}" for rarity in RARITIES if rarity != utils.COMMON])
-    if never_drawn:
-        report.add(WARN, f"Legendaries named '+4' that aren't banned: the random shop skips them, and step 8 drops "
-                         f"that skip, so ban them ({len(never_drawn)})", never_drawn)
+    plus_4 = [item.name for item in pool if PLUS_4.search(item.name)]
+    if plus_4:
+        report.add(WARN, "Items named '+4' that aren't banned: the random shop used to skip the legendary ones and "
+                         f"doesn't any more, so ban them ({len(plus_4)})", plus_4)
 
     scenarios = [(f"{party} characters at level {level}", ",".join([str(level)] * party), party, rarity)
                  for rarity, level in SHOP_LEVEL_FOR_RARITY.items()
@@ -690,11 +455,14 @@ def check_magic_shop(issues: Issues, report: Report, shop_runs: int):
 # ---------------------------------------------------------------- 3. comparison
 
 def effective(item: dict, field_name: str):
+    """The field's value as the importer stores it, however the catalog writes it."""
     value = item.get(field_name)
     if field_name in OPTIONAL_BOOL_FIELDS:
         return False if value is None else value
-    if field_name == ITEM_FIELD_RARITY and isinstance(value, str):
-        return value.casefold()
+    if field_name in (ITEM_FIELD_RARITY, ITEM_FIELD_RARITY_LEVEL) and isinstance(value, str):
+        value = value.casefold()
+    if field_name in (ITEM_FIELD_RARITY_LEVEL, ITEM_FIELD_VARIANTS):
+        return value or None
     return value
 
 
@@ -724,7 +492,8 @@ def find_renames(old: dict, new: dict, removed: list[str], added: list[str]) -> 
     return renames
 
 
-def compare(old: dict, new: dict, usage: Optional[dict], report: Report):
+def compare(old: dict, new: dict, usage: Optional[dict], report: Report, old_static, old_pool):
+    """old_static and old_pool are the shop rules OLD was made for."""
     removed = sorted(set(old) - set(new))
     added = sorted(set(new) - set(old))
     renames = find_renames(old, new, removed, added)
@@ -734,10 +503,10 @@ def compare(old: dict, new: dict, usage: Optional[dict], report: Report):
 
     report.add(NOTE, f"Old {len(old)} items, new {len(new)}: {len(set(old) & set(new))} kept, "
                      f"{len(renames)} probably renamed, {len(gone)} removed, {len(really_added)} added")
-    groups = sorted({(effective(i, ITEM_FIELD_RARITY), i.get(ITEM_FIELD_RARITY_LEVEL)) for i in [*old.values(), *new.values()]},
+    old_groups = Counter((effective(i, ITEM_FIELD_RARITY), effective(i, ITEM_FIELD_RARITY_LEVEL)) for i in old.values())
+    new_groups = Counter((effective(i, ITEM_FIELD_RARITY), effective(i, ITEM_FIELD_RARITY_LEVEL)) for i in new.values())
+    groups = sorted(set(old_groups) | set(new_groups),
                     key=lambda g: (RARITIES.index(g[0]) if g[0] in RARITIES else 99, str(g[1])))
-    old_groups = Counter((effective(i, ITEM_FIELD_RARITY), i.get(ITEM_FIELD_RARITY_LEVEL)) for i in old.values())
-    new_groups = Counter((effective(i, ITEM_FIELD_RARITY), i.get(ITEM_FIELD_RARITY_LEVEL)) for i in new.values())
     report.add(NOTE, "Items per rarity, old -> new",
                [f"{r}/{l}: {old_groups[(r, l)]} -> {new_groups[(r, l)]}" for r, l in groups])
 
@@ -751,7 +520,7 @@ def compare(old: dict, new: dict, usage: Optional[dict], report: Report):
         report.add(NOTE, "Added", really_added)
 
     curated = (
-        ("Removed items that today's static shop sells (minor or always_available)", old_in_static_shop),
+        ("Removed items that today's static shop sells", old_static),
         ("Removed homebrew items (official: false)", lambda i: i.get(ITEM_FIELD_OFFICIAL) is False),
         ("Removed items with variants", lambda i: bool(i.get(ITEM_FIELD_VARIANTS))),
     )
@@ -768,11 +537,11 @@ def compare(old: dict, new: dict, usage: Optional[dict], report: Report):
     for old_name, new_name in pairs:
         before, after = old[old_name], new[new_name]
         label = old_name if old_name == new_name else f"{old_name} -> {new_name}"
-        if (effective(before, ITEM_FIELD_RARITY), before.get(ITEM_FIELD_RARITY_LEVEL)) != \
-                (effective(after, ITEM_FIELD_RARITY), after.get(ITEM_FIELD_RARITY_LEVEL)):
+        if any(effective(before, field_name) != effective(after, field_name)
+               for field_name in (ITEM_FIELD_RARITY, ITEM_FIELD_RARITY_LEVEL)):
             changes["rarity"].append(
-                f"{label}: {before.get(ITEM_FIELD_RARITY)}/{before.get(ITEM_FIELD_RARITY_LEVEL)} -> "
-                f"{after.get(ITEM_FIELD_RARITY)}/{after.get(ITEM_FIELD_RARITY_LEVEL)} "
+                f"{label}: {effective(before, ITEM_FIELD_RARITY)}/{effective(before, ITEM_FIELD_RARITY_LEVEL)} -> "
+                f"{effective(after, ITEM_FIELD_RARITY)}/{effective(after, ITEM_FIELD_RARITY_LEVEL)} "
                 f"({token_price(before)} -> {token_price(after)})")
         for field_name in (ITEM_FIELD_ALWAYS_AVAILABLE, ITEM_FIELD_BANNED, ITEM_FIELD_ATTUNEMENT,
                            ITEM_FIELD_CONSUMABLE, ITEM_FIELD_OFFICIAL, ITEM_FIELD_VARIANTS, ITEM_FIELD_PRICE):
@@ -799,7 +568,7 @@ def compare(old: dict, new: dict, usage: Optional[dict], report: Report):
         if changes[key]:
             report.add(level, f"{message} ({len(changes[key])})", changes[key])
 
-    compare_shops(old, new, pairs, report)
+    compare_shops(old, new, pairs, report, old_static, old_pool)
 
     if usage is None:
         report.add(NOTE, "OLD holds only the catalog, so player inventories, reserved items and the magic "
@@ -840,27 +609,27 @@ def compare(old: dict, new: dict, usage: Optional[dict], report: Report):
                              "reads copies from the catalog row, these couldn't be loaded or refunded", unusable)
 
 
-def compare_shops(old: dict, new: dict, pairs: list[tuple[str, str]], report: Report):
-    """Today's shops under today's rules against the new catalog under step 8's rules."""
-    def shop(item: dict, static, pool, can_draw) -> Optional[str]:
+def compare_shops(old: dict, new: dict, pairs: list[tuple[str, str]], report: Report, old_static, old_pool):
+    """Today's shops, under the rules OLD was made for, against the new catalog's."""
+    def shop(item: dict, static, pool) -> Optional[str]:
         if static(item):
             return "static"
-        if pool(item) and can_draw(item):
+        if pool(item) and drawable(item):
             return "random"
         return None
 
-    old_static = sum(old_in_static_shop(item) for item in old.values())
-    new_static = sum(in_static_shop(item) for item in new.values())
-    old_random = sum(old_in_random_pool(item) and drawable(item) for item in old.values())
-    new_random = sum(in_random_pool(item) and drawable(item) for item in new.values())
-    report.add(NOTE, "Shop sizes, today's catalog and rules -> new catalog and step 8's rules",
-               [f"static shop: {old_static} -> {new_static}",
-                f"random shop, drawable items: {old_random} -> {new_random}"])
+    old_sizes = (sum(old_static(item) for item in old.values()),
+                 sum(old_pool(item) and drawable(item) for item in old.values()))
+    new_sizes = (sum(in_static_shop(item) for item in new.values()),
+                 sum(in_random_pool(item) and drawable(item) for item in new.values()))
+    report.add(NOTE, "Shop sizes, today's catalog -> new catalog",
+               [f"static shop: {old_sizes[0]} -> {new_sizes[0]}",
+                f"random shop, drawable items: {old_sizes[1]} -> {new_sizes[1]}"])
 
     moves: dict[tuple, list[str]] = defaultdict(list)
     for old_name, new_name in pairs:
-        before = shop(old[old_name], old_in_static_shop, old_in_random_pool, drawable)
-        after = shop(new[new_name], in_static_shop, in_random_pool, drawable)
+        before = shop(old[old_name], old_static, old_pool)
+        after = shop(new[new_name], in_static_shop, in_random_pool)
         if before != after:
             item = new[new_name]
             label = old_name if old_name == new_name else f"{old_name} -> {new_name}"
@@ -928,9 +697,9 @@ def main(argv=None) -> int:
         epilog=__doc__.split("\n\n", 1)[1],
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("new", help="the new item JSON")
-    parser.add_argument("--old", help="the current data: a JSON export or full dump, or 'firebase' to read it "
-                                      "live (read-only)")
+    parser.add_argument("new", help="the new item JSON, or 'sqlite:<path>'")
+    parser.add_argument("--old", help="the current data: a JSON export or full dump, 'firebase' to read it "
+                                      "live, or 'sqlite:<path>' (both read-only)")
     parser.add_argument("--env", choices=("prod", "test"), default="prod",
                         help="whose players and magic shop to cross-check (default: prod)")
     parser.add_argument("--shop-runs", type=int, default=25,
@@ -956,7 +725,9 @@ def main(argv=None) -> int:
     dry_run(catalog, bad, report, args.shop_runs)
     report.section("3. Comparison with the current data")
     if old:
-        compare(index_by_name(old.entries), catalog, extract_usage(old.dump, args.env), report)
+        rules = (in_static_shop, in_random_pool) if args.old.startswith(SQLITE_PREFIX) \
+            else (old_in_static_shop, old_in_random_pool)
+        compare(index_by_name(old.entries), catalog, extract_usage(old.dump, args.env), report, *rules)
     else:
         report.add(NOTE, "Skipped: pass --old to compare with the current data")
     report.print()

@@ -13,34 +13,6 @@ def init_items_source():
     items_ref_2 = db.reference(f"all_items2")
 
 
-def get_all_items() -> list:
-    return list(items_ref_2.get().values())
-
-
-def get_all_minor_items():
-    return sorted(
-        items_ref_2.order_by_child(ITEM_FIELD_RARITY_LEVEL).equal_to("minor").get().values(),
-        key=lambda value: value[ITEM_FIELD_NAME]
-    )
-
-
-def get_all_static_shop_items():
-    static_shop_items = get_all_minor_items()
-    for item in items_ref_2.order_by_child(ITEM_FIELD_ALWAYS_AVAILABLE).equal_to(True).get().values():
-        static_shop_items.append(item)
-    return sorted(
-        static_shop_items,
-        key=lambda value: value[ITEM_FIELD_NAME]
-    )
-
-
-def get_all_major_items():
-    return sorted(
-        items_ref_2.order_by_child(ITEM_FIELD_RARITY_LEVEL).equal_to("major").get().values(),
-        key=lambda value: value[ITEM_FIELD_NAME]
-    )
-
-
 def add_item(
         name: str,
         description: str,

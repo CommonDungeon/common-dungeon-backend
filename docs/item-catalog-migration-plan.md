@@ -2,8 +2,9 @@
 
 Drafted 2026-11-12. Updated 2026-11-16 with new shop rules (Q10), filtered item lists (Q11), the `artifact` rarity
 (Q13) and the check of v2, and 2026-11-17 with commons in the static shop only (Q12). Implemented so far:
-`tools/check_items_json.py`, step 4 (Alembic, merged into `main` 2026-11-17), step 6 (DEV's Firebase prefix, merged
-into `main` 2026-12-23), and step 7 (maintenance mode, merged into `main` 2026-12-23).
+`tools/check_items_json.py`, step 3 (backups, merged into `main` 2026-12-23), step 4 (Alembic, merged into `main`
+2026-11-17), step 5 (prod's volume), step 6 (DEV's Firebase prefix, merged into `main` 2026-12-23), step 7 (maintenance
+mode, merged into `main` 2026-12-23), and step 8 (2026-12-23).
 
 ## How to use this plan
 
@@ -113,7 +114,7 @@ into `main` 2026-12-23), and step 7 (maintenance mode, merged into `main` 2026-1
 
 | # | Question | Recommendation | Decided |
 |---|---|---|---|
-| Q1 | Does anything besides this backend read or write the Firebase items, inventories, reserved items or magic shop directly (website, Discord bot, Android app)? And what do the website and the bot use `/get_all_minor_items`, `/get_all_major_items` and `/get_all_static_shop_items` for? After Q10, minor and major no longer mean static and random shop. | Only you know | Partly, 2026-11-16: the website doesn't use `/get_all_minor_items` or `/get_all_major_items`. The bot's calls to them, and its own shop generation, are dead code: the magic shop is generated here (`/generate_magic_shop`). Both endpoints go in step 8. 2026-11-17: nothing besides this backend reads or writes those Firebase paths, so step 9 needs no changes in other clients. Which static-shop endpoint the website uses no longer matters: step 8 keeps both. |
+| Q1 | Does anything besides this backend read or write the Firebase items, inventories, reserved items or magic shop directly (website, Discord bot, Android app)? And what do the website and the bot use `/get_all_minor_items`, `/get_all_major_items` and `/get_all_static_shop_items` for? After Q10, minor and major no longer mean static and random shop. | Only you know | Partly, 2026-11-16: the website doesn't use `/get_all_minor_items` or `/get_all_major_items`. The bot's calls to them, and its own shop generation, are dead code: the magic shop is generated here (`/generate_magic_shop`). Both endpoints go in step 8. 2026-11-17: nothing besides this backend reads or writes those Firebase paths, so step 9 needs no changes in other clients. Which static-shop endpoint the website uses no longer matters: step 8 keeps both. 2026-12-23, by the user: the bot's `$staticshop.init` still calls `/get_all_minor_items`, and is meant to fail, because the static shop is no longer used in Discord. The endpoint stays removed, and the bot stays as it is. |
 | Q2 | Where do items live in SQLite? | A standalone `item` table. Items are flat and referenced by id, and the Element Tree is for hierarchical documents. The alternative is an Element Tree node type with an `item` payload table, like `rule`. | 2026-11-17, by the user: a standalone `item` table. The Element Tree is a separate thing. |
 | Q3 | When copies are merged by name, whose data wins? | Changed 2026-11-16, after the 2026-11-16 dump: the catalog row for the item's data (description, attunement, …), but each inventory entry keeps the `rarity` and `rarity_level` it was bought at, and refunds use them, as today. If refunds used the row's price instead, v2's minor/major changes would let 123 copies sell back for more than they cost: 111 uncommon copies bought for 3 tokens would refund 4, and 12 rare ones bought for 4 would refund 6. 31 others would refund less, for example 1 instead of 4. | 2026-11-16, by the user |
 | Q4 | How are names unique? | Ignoring capitalization. Near-duplicates (typos) are merged through a merge map reviewed in step 11. | 2026-11-17, by the user: accepted. |
@@ -137,12 +138,12 @@ into `main` 2026-12-23), and step 7 (maintenance mode, merged into `main` 2026-1
 |---|---|---|---|
 | 1 | Decide Q1–Q17 | | done 2026-11-17 |
 | 2 | Check the friend's JSON | the JSON | v2 checked 2026-11-16, and 2026-11-17 after Q12: 2 errors (113 and 210 items). The friend has the v3 to-do list and is working on v3 (2026-11-17) |
-| 3 | SQLite backups; fix the Firebase backups | 1 | todo; cause found 2026-11-17, see step 3 |
+| 3 | SQLite backups; fix the Firebase backups | 1 | done 2026-11-17 on `sqlite_backups`, merged into `main` 2026-12-23; verified on prod instead of test |
 | 4 | Alembic | 1 | done 2026-11-17 on `alembic`; test and prod get stamped at their next deploy |
-| 5 | Prod runs on its SQLite volume | | check |
+| 5 | Prod runs on its SQLite volume | | done by 2026-10-23 (found 2026-11-17) |
 | 6 | DEV gets its own Firebase prefix | 1 (Q5) | done 2026-12-23 on `dev_firebase_prefix`, merged into `main` the same day |
 | 7 | Maintenance mode | | done 2026-12-23 on `maintenance_mode`, merged into `main` the same day |
-| 8 | `item` table, SQL catalog, importer, shop rules | 1, 4 | todo |
+| 8 | `item` table, SQL catalog, importer, shop rules | 1, 4 | done 2026-12-23 on `new_item_data` |
 | 9 | Inventories, reserved items and the magic shop as references | 6, 8 | todo |
 | 10 | Migration script | 9 | todo |
 | 11 | Dry run on a fresh prod dump | 2, 10 | todo |
@@ -361,7 +362,23 @@ Outcome:
 **Done when:** on the test app (deploy with `CURRENT_ENV = TEST`), one backup run produces both files, and the SQLite
 copy opens and contains the rules. Update the backup parts of CLAUDE.md and README.
 
-Outcome:
+Outcome: done 2026-11-17 on `sqlite_backups`, off `main`. Merged into `main` 2026-12-23 (PR #33).
+- Login with `PCLOUD_ACCESS_TOKEN` (OAuth2, `eapi`). The pcloud library returns pCloud's errors as `result` codes
+  instead of raising, so every answer is checked, and each upload's stored size too. Failures are logged with their
+  traceback, with the token masked (the library puts it in GET URLs).
+- Each run uploads `<ts>_firebase_backup_all_data.json` and `<ts>_sqlite_backup_commondnd.db`. The SQLite copy comes
+  from the backup API on the single pooled connection (`database.backup_bytes`), switched to rollback-journal mode and
+  quick-checked. It's taken after the Firebase read, so every row Firebase references is in it.
+- Prod uploads to its old folder; test and dev to the same path plus `_test` or `_dev`.
+- New, behind `BACKUP_PASSWORD`: `GET /download_sqlite_backup`, and `POST /upload_backup`, which runs one backup now in
+  any environment and leaves `last_backup` alone. The daily loop stays prod-only.
+- The daily backups had stopped after 2026-05-08 (prod's `last_backup`), not 2026-05-28. The 05-28 file was most
+  likely a manual dump.
+- Verified on prod, not test: the deploy of 2026-11-17 (v90) uploaded both files at startup. The SQLite copy passed
+  quick_check and holds all 36 rules. pCloud has both files for every day from then through 2026-12-22.
+- v89, 34 minutes before v90, had gone to prod by accident with `CURRENT_ENV = TEST`. The next Firebase dump was
+  byte-identical to the 2026-11-16 one, so nothing was written in that window.
+- Restoring a SQLite backup isn't built. Steps 12 and 13 need a tested procedure first.
 
 ### 4. Alembic (branch off `main`)
 
@@ -390,7 +407,7 @@ Outcome: done 2026-11-17 on `alembic`, off `main`.
   `table_kwargs={'sqlite_autoincrement': True}`, or the run is rolled back.
 - Steps 12 and 13: an image without the database's revision won't start ("Can't locate revision"). Once step 8's
   revision has run, rolling back to an older image first needs the SQLite backup restored (step 3) or an
-  `alembic downgrade` run with the new image. Step 13's Rollback needs that step.
+  `alembic downgrade` run with the new image. Step 13's Rollback does the downgrade.
 
 ### 5. Prod runs on its SQLite volume (you + Claude)
 
@@ -400,7 +417,11 @@ needed.
 
 **Done when:** the prod machine mounts `/data` and serves the rules API.
 
-Outcome:
+Outcome: already done when checked on 2026-11-17.
+- Prod mounts its volume (`commondnd_data`) at `/data`, and its database holds 36 rules created on 2026-10-23.
+  Release v88 of 2026-10-02 probably brought the mount.
+- Step 3's deploy (v89) stamped that `create_all` database with the baseline revision `ae9ab685406f`, without a
+  `--upgrade-copy` check first. The stamp's own exact-schema check passed.
 
 ### 6. DEV gets its own Firebase prefix (branch off `main`; only if Q5 is `/dev`)
 
@@ -492,7 +513,8 @@ onto it.
       shop asks for uncommon to legendary only; the Q12 check already keeps commons out of the pool.
   - Only rows the code can price become `Item` objects. The table check guarantees that for every row that isn't
     banned, so the shop lists only ever hold such rows.
-  - The in-memory caches can go. Keep `/invalidate_items_cache` as a no-op, since the bot calls it.
+  - The in-memory caches can go, and `/invalidate_items_cache` with them. Neither the bot nor the website has ever
+    called it (searched on 2026-12-23, history included).
 - **The shops:**
   - `/static_shop_items`, `/buy_static_shop_item` and `/get_all_static_shop_items` use `get_static_shop_items`.
     `/buy_static_shop_item` answers 404 for a name that isn't in it (today it crashes).
@@ -526,7 +548,7 @@ onto it.
     since 2026-11-16. Point it at a scratch SQLite database built by the importer instead, so it uses the real
     `get_items` and shop wrappers.
   - Make it accept `--old sqlite:<path>`.
-  - Move `FakeRef` and `FakeQuery` into a shared helper, for step 9's tests.
+  - Move `FakeRef` into a shared helper, for step 9's tests. `FakeQuery` goes: only the Firebase item lists needed it.
 
 **Done when:**
 - importing the October export with `--legacy-shops` into a scratch database, then running the checker against it
@@ -541,9 +563,23 @@ onto it.
     is a common without `always_available`
 - route tests for the item endpoints pass, `/get_all_items` filters included: Flask test client, with stubs as
   described in the python-environment memory
-- README describes the shop rules and the filters, and no longer lists the two removed endpoints
+- README describes the shop rules and the filters, and no longer lists the removed endpoints
 
-Outcome:
+Outcome: done 2026-12-23 on `new_item_data`.
+- Revision `b08bca9f38c2` adds `item`. On a copy of prod's 2026-12-22 database it changes nothing else.
+- The October export with `--legacy-shops`, checked against itself: static shop 188 -> 231 (the 43 major commons),
+  random shop 632 -> 632, no other moves.
+- v3: the importer refuses 17 items (14 with text in `attunement`, 3 rarities). With those fixed, a dry run over
+  the October catalog creates 1,579, updates 273 and retires 36.
+- The loader is in `tools/import_items.py`, and also reads `firebase` and `sqlite:<path>`. Step 14 also removes its
+  5etools conversion and `--legacy-shops`.
+- `/get_all_items` has no `ids` or `in_catalog` parameter. Rarities are now always lowercase in responses.
+- Steps 9 and 10: the table checks also apply to rows with `in_catalog = false`. A common they create must be
+  `always_available`, and an item without a price must be `banned`. In the 2026-12-22 dump, 3 of the 88 owned
+  copies that v3 lacks are commons without `always_available`; none lacks a price.
+- Names match ignoring capitalization for A to Z only in SQL; the importer also handles accented letters.
+- Step 9's tests: `FakeRef` in `tools/scratch.py` has only `get` and `set`. It still needs `child`, `update` and
+  `order_by_key().equal_to()`, which `source/playerssource.py` reads a player and an inventory with.
 
 ### 9. Inventories, reserved items and the magic shop as references (`new_item_data`)
 
@@ -667,10 +703,28 @@ Outcome:
 **Rollback:**
 1. Turn maintenance mode on.
 2. Restore only these paths from the dump: `player_inventories`, `players/*/reserved_items` and `magic_shop_items`.
-3. Redeploy the previous image (`flyctl releases`, then `flyctl deploy --image …`).
+3. Back up the SQLite database, then downgrade it to `ae9ab685406f`, the newest revision the old code has. Without the
+   downgrade, the old code stops at startup with "Can't locate revision identified by 'b08bca9f38c2'". Only the new
+   image can run it, so do it on the machine before the redeploy (`flyctl ssh console -a common-dnd-backend`):
 
-`all_items2` stays untouched until step 14, so the old code works again after a rollback, and the new `item` rows
-don't affect it.
+   ```
+   cd /app
+   python -c "from db import database; open('/data/before_rollback.db', 'wb').write(database.backup_bytes())"
+   alembic downgrade ae9ab685406f
+   ```
+
+   - The backup is made on the machine to have it next to the database. `GET /download_sqlite_backup` also works
+     during maintenance.
+   - The downgrade deletes every `item` row. The rules stay.
+4. Redeploy the previous image right away (`flyctl releases`, then `flyctl deploy --image …`). If the new image starts
+   again before that, it upgrades the database again, with an empty `item` table, and step 3 has to be repeated. Fly can
+   cause that by itself: it stops an idle machine and starts it at the next request (`auto_stop_machines`).
+
+`all_items2` stays untouched until step 14, so the old code has its catalog again after a rollback. The `item` rows are
+gone then, except in the backup: the next cutover makes them again with the importer and the migration.
+
+Steps 3 and 4 were tried on a scratch database on 2026-12-23, with the code of `aea3a36` as the old image, but not yet on
+Fly. Step 12 does that.
 
 Outcome:
 

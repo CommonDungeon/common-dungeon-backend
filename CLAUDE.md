@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Flask + Flask-SocketIO backend for a Discord-integrated D&D web app (`commondnd.com`). Backs onto Firebase Realtime Database, uses Discord OAuth2 for auth, and is deployed to Fly.io. See `README.md` for the full HTTP API reference (endpoints, auth levels, request/response shapes).
+Flask + Flask-SocketIO backend for a Discord-integrated D&D web app (`commondnd.com`). Backs onto Firebase Realtime Database, with the item catalog and the rules in SQLite, uses Discord OAuth2 for auth, and is deployed to Fly.io. See `README.md` for the full HTTP API reference (endpoints, auth levels, request/response shapes).
 
 ## Run / build / deploy
 
-There is no `requirements.txt`, `pyproject.toml`, or test suite. The dependency list lives only in the `Dockerfile`:
+There is no `requirements.txt` or `pyproject.toml`. The dependency list lives only in the `Dockerfile`:
 
 ```
 python-dotenv firebase_admin gevent gevent-websocket Flask flask-cors flask-socketio
@@ -16,17 +16,19 @@ authlib requests pcloud Flask-Limiter[redis] SQLAlchemy alembic
 ```
 
 - Local run: `python main.py` (listens on `:8080`). Requires `serviceAccountKey.json` in repo root and a `.env` file with at minimum: `SECRET_KEY`, `FIREBASE_PROJECT`, Discord OAuth vars (`DISCORD_REDIRECT_URI` / `DEV_DISCORD_REDIRECT_URI` / `LOCAL_DISCORD_REDIRECT_URI`), `DISCORD_BOT_SECRET` / `TEST_DISCORD_BOT_SECRET`, `REDIS_URI` (prod only), `PCLOUD_ACCESS_TOKEN` (the pCloud backups), `BACKUP_PASSWORD` (gates the backup endpoints: `GET /download_all_data`, `GET /download_sqlite_backup`, `POST /upload_backup`).
+- Tests: `venv/bin/python -m unittest`, from the repo root. They cover the items and the shops only. `tests/__init__.py` gives the app a scratch SQLite database before any app module is imported, and a test mocks whatever would reach Firebase or Discord. `tools/scratch.py` holds an in-memory Firebase reference for code whose writes have to be read back.
 - Docker: `docker build -t common-dnd-backend . && docker run -p 8080:8080 --env-file .env common-dnd-backend`.
 - Deploy: `fly deploy`. `fly.toml` has both **test** (`common-dnd-backend-test`, `fra`) and **prod** (`common-dnd-backend`, `ams`) configs in the same file — comments toggle which one is active. Always pair the active `fly.toml` block with the matching `EnvironmentConfig.CURRENT_ENV` (see below) before deploying.
 - On Fly the env vars come from Fly secrets, not `.env`, which `.dockerignore` keeps out of the image. An app deployed without them starts with none of its settings, so check `fly secrets list -a <app>` before deploying. Prod needs every key in `.env` except `OPEN_API_KEY` (read by no code); test can also do without `REDIS_URI` (prod only), and needs `PCLOUD_ACCESS_TOKEN` only for `POST /upload_backup`. `fly secrets import --stage -a <app>` reads `NAME=VALUE` lines from stdin and applies them at the next deploy. A new variable goes into `.env` and into both apps (`fly secrets set`).
-- One-off scripts: `python run_add_fields.py` (data migrations), `python examples.py`. They import from the package and reuse `firebase.init_firebase` / `sources.init_sources` — do not run them against prod casually.
+- One-off scripts: `python run_add_fields.py`, `python examples.py`. They import from the package and reuse `firebase.init_firebase` / `sources.init_sources` — do not run them against prod casually.
+  - `run_add_fields.py` edits the old item catalog, Firebase `all_items2`, whatever `CURRENT_ENV` is. This code no longer reads it, but prod's deployed code does until step 13 of `docs/item-catalog-migration-plan.md`.
 
 ## Environment switching
 
 `config/environment.py` is the single source of truth. **`EnvironmentConfig.CURRENT_ENV`** (a hard-coded class attribute, not an env var) selects between `Environment.DEV` / `TEST` / `PROD` and drives:
 
 - Web/CORS origin, OAuth redirect URI, bot secret env-var name.
-- Which path prefix the sources use in Firebase (`get_firebase_prefix`): `/dev` for DEV, `/test` for TEST, and none for PROD, whose data is at the root. The item catalog, `all_items2`, is at the root in every environment.
+- Which path prefix the sources use in Firebase (`get_firebase_prefix`): `/dev` for DEV, `/test` for TEST, and none for PROD, whose data is at the root. The old item catalog, `all_items2`, is at the root in every environment.
 - Whether the periodic pCloud backup loop is started (`should_enable_backup` — prod only).
 - Whether Flask-Limiter uses Redis (`REDIS_URI`) or in-memory storage.
 
@@ -62,7 +64,7 @@ util/, model/        Shared helpers and dataclass-style models (PlayerRole, Toke
 
 Key conventions a new file must follow:
 
-- **Source modules use module-level `global` references** set inside `init_*_source(prefix)`, where `prefix` is the environment's Firebase prefix: every path starts with it (`f"{prefix}/players"`). `itemssource.init_items_source()` takes none, because `all_items2` is shared. All sources are initialized in `source/sources.py::init_sources()` — add new sources there or they will be uninitialized at request time.
+- **Source modules use module-level `global` references** set inside `init_*_source(prefix)`, where `prefix` is the environment's Firebase prefix: every path starts with it (`f"{prefix}/players"`). The old catalog's `itemssource.init_items_source()` takes none, and only `run_add_fields.py` calls it. All other sources are initialized in `source/sources.py::init_sources()` — add new sources there or they will be uninitialized at request time.
 - **Routes are registered by importing `request/<x>requests.py` for its side effects** at the bottom of `flaskbase.py`. A new request module must be added to that import list or its `@app.route` decorators never run.
 - **Auth is enforced by wrapping the handler body in a closure** passed to `requestutils.execute_admin_request` / `_moderator_request` / `_regular_request`. The regular variant passes the validated `token` into the closure; use `requestutils.extract_player_id(token)` to derive the caller's player_id (it cross-checks any `player_id` in the request body against the session and raises on mismatch). Bot-to-bot calls use a static `DISCORD_BOT_SECRET` and bypass session lookup; treat any `Authorization: Bearer <secret>` matching the bot secret as fully privileged.
 - **Rate limits**: 600 req/h for users, 5000 req/h for the bot secret (see `flaskbase._limiter_default_limits`). Storage URI is environment-driven; in dev/test it is `memory://` so limits do not survive restarts.
@@ -77,10 +79,14 @@ Key conventions a new file must follow:
 
 ## SQLite
 
-The Element Tree, whose first use is the rules document (`request/rulesrequests.py`), is stored in SQLite through SQLAlchemy, not Firebase.
+The Element Tree, whose first use is the rules document (`request/rulesrequests.py`), and the item catalog are stored in SQLite through SQLAlchemy, not Firebase. Inventories, reserved items and the magic shop are still whole copies of items in Firebase.
 
-- `db/database.py` builds the engine at import time, with a single pooled connection on purpose; `db/tables.py` holds the schema. `source/treesource.py` has no `init_*` function: `sources.init_sources()` calls `database.init_database()` first, which creates the file and migrates it to the newest Alembic revision.
+- `db/database.py` builds the engine at import time, with a single pooled connection on purpose; `db/tables.py` holds the schema. `source/treesource.py` and `source/itemtablesource.py` have no `init_*` function: `sources.init_sources()` calls `database.init_database()` first, which creates the file and migrates it to the newest Alembic revision.
 - `source/treesource.py` is generic over node types. Validation specific to one type, such as the rule name and body length limits, belongs in that type's request module (`request/rulesrequests.py`), not in treesource.
+- **Items** are the `item` table, read through `source/itemtablesource.py` (`get_items` takes the filters). `source/itemssource.py` is the old Firebase catalog, `all_items2`, which the app no longer reads.
+  - The shop rules are `get_static_shop_items` and `get_random_shop_pool` in `provider/itemsprovider.py`. The table's CHECK constraints guarantee what they rely on: an item that isn't banned has a token price, and a common that isn't banned is `always_available`.
+  - Never delete a row. An item that leaves the catalog gets `in_catalog = false`, and `get_items` leaves it out by default. Items only players own will be rows like that too (step 9 of `docs/item-catalog-migration-plan.md`).
+  - `venv/bin/python tools/import_items.py <catalog>` replaces the catalog of the database `CURRENT_ENV` selects. It's a dry run without `--apply`. An environment whose `item` table is empty has empty shops, and `POST /generate_magic_shop` fails there. Check a new catalog with `tools/check_items_json.py` first.
 - Every transaction goes through `database.session_scope()`. Never nest one inside another: the inner one waits for the only connection until the pool times out. Never do network I/O inside one (`socketio.emit`, `requests`, Firebase), because every other database user waits on the connection meanwhile. Read inside, emit after.
 - The file is `data/commondnd.db` in the repo in DEV, and `/data/commondnd.db` in TEST and PROD (`EnvironmentConfig.get_database_path`).
 - **Migrations** are Alembic revisions in `db/migrations/versions/`. `database.init_database()` upgrades the file to the newest one at every startup, in one transaction: a failing revision rolls back the whole run and stops the startup. They can't run in Fly's `release_command`, which runs in a temporary machine without the volume.
@@ -97,7 +103,7 @@ The Element Tree, whose first use is the rules document (`request/rulesrequests.
   5. Run `venv/bin/python tools/check_migrations.py`. It checks that the migrations alone build the same schema as `create_all`, statement by statement. If only the order of constraints differs, list them in the revision in `tables.py`'s order.
   6. Start the app again to apply the revision to dev.
   7. Before deploying, take a consistent snapshot of the target database (`GET /download_sqlite_backup`, or the sqlite3 backup API; never a file copy) and run `venv/bin/python tools/check_migrations.py --upgrade-copy <snapshot>`. That check expects no change at all, so for a revision that changes something, read its output as a report.
-- **The command line** (`venv/bin/alembic`, set up in `alembic.ini`) works on the database `CURRENT_ENV` selects, like the app. Use it for `revision`, `check`, `history`, `current` and `upgrade <from>:<to> --sql`. Leave `upgrade` to the startup: only the startup stamps a `create_all` database. Never `downgrade` a database that matters without a backup: the baseline's downgrade drops every rule.
+- **The command line** (`venv/bin/alembic`, set up in `alembic.ini`) works on the database `CURRENT_ENV` selects, like the app. Use it for `revision`, `check`, `history`, `current` and `upgrade <from>:<to> --sql`. Leave `upgrade` to the startup: only the startup stamps a `create_all` database. Never `downgrade` a database that matters without a backup: the baseline's downgrade drops every rule, and the `item` revision's every item.
 - On Fly the file lives on a volume named `commondnd_data`, mounted at `/data` by `[mounts]` in `fly.toml`: test's is in `fra`, prod's in `ams`. `fly deploy` doesn't create volumes, so a new app needs `fly volumes create` first. A volume serves one machine, so each app must run exactly one: a second machine would get a separate volume and a separate database. Fly snapshots volumes daily and keeps them 5 days, and prod's daily pCloud backup uploads a copy of the file (see Backups).
 
 ## Things that are easy to get wrong
@@ -105,5 +111,5 @@ The Element Tree, whose first use is the rules document (`request/rulesrequests.
 - The Firebase service account file (`serviceAccountKey.json`) is read from `cwd`, so always run from the repo root.
 - `gevent.monkey.patch_all()` must remain the very first import in `main.py` — moving it breaks SocketIO and Flask-Limiter Redis under load.
 - `sources.init_sources()` must run before any request handler executes; the module-level globals it sets are otherwise undefined.
-- All three environments' data live in the same Firebase project, DEV's under `/dev`, TEST's under `/test` and PROD's at the root. Only `Environment.PROD` writes to the root, except for `all_items2`: `run_add_fields.py` edits the one catalog that every environment reads.
+- All three environments' data live in the same Firebase project, DEV's under `/dev`, TEST's under `/test` and PROD's at the root. Only `Environment.PROD` writes to the root, except for the old item catalog, `all_items2`, which `run_add_fields.py` edits in any environment.
 - `controller/authorization.py::check_common_authority` checks both `DISCORD_BOT_SECRET` and `TEST_DISCORD_BOT_SECRET` from the env directly (not via `EnvironmentConfig`), so both must be set if you want bot calls to work in either env.

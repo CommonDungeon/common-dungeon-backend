@@ -1,5 +1,6 @@
 
 # Item fields
+ITEM_FIELD_ID = "id"
 ITEM_FIELD_RARITY = "rarity"
 ITEM_FIELD_NAME = "name"
 ITEM_FIELD_PRICE = "price"
@@ -11,6 +12,9 @@ ITEM_FIELD_BANNED = "banned"
 ITEM_FIELD_CONSUMABLE = "consumable"
 ITEM_FIELD_ALWAYS_AVAILABLE = "always_available"
 ITEM_FIELD_VARIANTS = "variants"
+# Only in the item table: clients don't get these.
+ITEM_FIELD_IN_CATALOG = "in_catalog"
+ITEM_FIELD_ORIGIN = "origin"
 
 INVENTORY_ITEM_FIELD_QUANTITY = "quantity"
 INVENTORY_ITEM_FIELD_INDEX = "index"
