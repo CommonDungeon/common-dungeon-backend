@@ -5,8 +5,7 @@ global server_reference_ids_ref
 global server_reference_ids_path
 
 
-def init_channels_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_channels_source(prefix: str):
     global server_reference_ids_path
     server_reference_ids_path = f"{prefix}/server_reference_ids"
     global server_reference_ids_ref

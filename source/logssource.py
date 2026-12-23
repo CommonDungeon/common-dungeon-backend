@@ -9,8 +9,7 @@ global logs_ref
 global logs_path
 
 
-def init_logs_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_logs_source(prefix: str):
     global logs_path
     logs_path = f"{prefix}/logs"
     global logs_ref

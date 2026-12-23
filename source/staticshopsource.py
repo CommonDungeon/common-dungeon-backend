@@ -4,8 +4,7 @@ from firebase_admin import db
 global static_shop_ref
 
 
-def init_static_shop_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_static_shop_source(prefix: str):
     global static_shop_ref
     static_shop_ref = db.reference(f"{prefix}/staticshop")
 

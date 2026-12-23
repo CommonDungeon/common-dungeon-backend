@@ -5,7 +5,7 @@ from source import itemssource
 
 load_dotenv()
 firebase.init_firebase(str(os.getenv('FIREBASE_PROJECT')))
-itemssource.init_items_source(is_test=False)
+itemssource.init_items_source()
 
 # === Edit below ===
 # To update ALL items:

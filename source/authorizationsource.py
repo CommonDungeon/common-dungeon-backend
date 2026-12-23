@@ -7,8 +7,7 @@ global authorization_ref
 global authorization_path
 
 
-def init_authorization_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_authorization_source(prefix: str):
     global authorization_path
     authorization_path = f"{prefix}/authorization"
     global authorization_ref

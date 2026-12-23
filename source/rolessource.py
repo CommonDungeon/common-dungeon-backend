@@ -6,8 +6,7 @@ global server_role_ids_ref
 global server_role_ids_path
 
 
-def init_roles_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_roles_source(prefix: str):
     global server_role_ids_path
     server_role_ids_path = f"{prefix}/server_role_ids"
     global server_role_ids_ref

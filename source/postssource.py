@@ -4,8 +4,7 @@ from firebase_admin import db
 global post_sections_ref
 
 
-def init_posts_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_posts_source(prefix: str):
     global post_sections_ref
     post_sections_ref = db.reference(f"{prefix}/posts")
 

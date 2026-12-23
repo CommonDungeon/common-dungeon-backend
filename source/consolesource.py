@@ -11,8 +11,7 @@ CONSOLE_KEY_MESSAGE_ID = 'message_id'
 CONSOLE_KEY_CHANNEL_ID = 'channel_id'
 
 
-def init_console_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_console_source(prefix: str):
     global console_ref
     console_ref = db.reference(f"{prefix}/console")
 
