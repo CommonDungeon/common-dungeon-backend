@@ -5,8 +5,7 @@ from typing import Optional
 global role_permissions_ref
 
 
-def init_role_permissions_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_role_permissions_source(prefix: str):
     global role_permissions_ref
     role_permissions_ref = db.reference(f"{prefix}/role_permissions")
 

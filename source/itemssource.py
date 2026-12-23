@@ -8,8 +8,7 @@ global items_ref
 global items_ref_2
 
 
-def init_items_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_items_source():
     global items_ref_2
     items_ref_2 = db.reference(f"all_items2")
 

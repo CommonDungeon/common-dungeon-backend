@@ -6,8 +6,7 @@ from typing import Optional
 global last_backup_ref
 
 
-def init_static_shop_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_static_shop_source(prefix: str):
     global last_backup_ref
     last_backup_ref = db.reference(f"{prefix}/last_backup")
 

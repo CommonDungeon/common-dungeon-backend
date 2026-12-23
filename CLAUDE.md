@@ -26,7 +26,7 @@ authlib requests pcloud Flask-Limiter[redis] SQLAlchemy alembic
 `config/environment.py` is the single source of truth. **`EnvironmentConfig.CURRENT_ENV`** (a hard-coded class attribute, not an env var) selects between `Environment.DEV` / `TEST` / `PROD` and drives:
 
 - Web/CORS origin, OAuth redirect URI, bot secret env-var name.
-- Whether sources read from `/test/...` or root in Firebase (`should_use_test_data_sources` is true for DEV and TEST).
+- Which path prefix the sources use in Firebase (`get_firebase_prefix`): `/dev` for DEV, `/test` for TEST, and none for PROD, whose data is at the root. The item catalog, `all_items2`, is at the root in every environment.
 - Whether the periodic pCloud backup loop is started (`should_enable_backup` — prod only).
 - Whether Flask-Limiter uses Redis (`REDIS_URI`) or in-memory storage.
 
@@ -42,14 +42,14 @@ main.py
       └─ request/*requests.py   Route handlers (`@app.route`); imported for side effects from flaskbase.py
           └─ controller/*       Orchestration / business logic across multiple providers
               └─ provider/*     Domain logic on top of one source area (caching, derived data)
-                  └─ source/*   Thin Firebase RTDB wrappers; each holds module-level `db.reference(...)` globals initialized via `init_*_source(is_test)`
+                  └─ source/*   Thin Firebase RTDB wrappers; each holds module-level `db.reference(...)` globals initialized via `init_*_source(prefix)`
                       └─ firebase.py   `firebase_admin.initialize_app` (called once from `sources.init_sources`)
 util/, model/        Shared helpers and dataclass-style models (PlayerRole, TokenRarity, Item, Session, …)
 ```
 
 Key conventions a new file must follow:
 
-- **Source modules use module-level `global` references** set inside `init_*_source(is_test)`. The `is_test` flag prefixes the Firebase path with `/test`. All sources are initialized in `source/sources.py::init_sources()` — add new sources there or they will be uninitialized at request time.
+- **Source modules use module-level `global` references** set inside `init_*_source(prefix)`, where `prefix` is the environment's Firebase prefix: every path starts with it (`f"{prefix}/players"`). `itemssource.init_items_source()` takes none, because `all_items2` is shared. All sources are initialized in `source/sources.py::init_sources()` — add new sources there or they will be uninitialized at request time.
 - **Routes are registered by importing `request/<x>requests.py` for its side effects** at the bottom of `flaskbase.py`. A new request module must be added to that import list or its `@app.route` decorators never run.
 - **Auth is enforced by wrapping the handler body in a closure** passed to `requestutils.execute_admin_request` / `_moderator_request` / `_regular_request`. The regular variant passes the validated `token` into the closure; use `requestutils.extract_player_id(token)` to derive the caller's player_id (it cross-checks any `player_id` in the request body against the session and raises on mismatch). Bot-to-bot calls use a static `DISCORD_BOT_SECRET` and bypass session lookup; treat any `Authorization: Bearer <secret>` matching the bot secret as fully privileged.
 - **Rate limits**: 600 req/h for users, 5000 req/h for the bot secret (see `flaskbase._limiter_default_limits`). Storage URI is environment-driven; in dev/test it is `memory://` so limits do not survive restarts.
@@ -92,5 +92,5 @@ The Element Tree, whose first use is the rules document (`request/rulesrequests.
 - The Firebase service account file (`serviceAccountKey.json`) is read from `cwd`, so always run from the repo root.
 - `gevent.monkey.patch_all()` must remain the very first import in `main.py` — moving it breaks SocketIO and Flask-Limiter Redis under load.
 - `sources.init_sources()` must run before any request handler executes; the module-level globals it sets are otherwise undefined.
-- Test vs prod data live in the same Firebase project under different path prefixes (`/test/...` vs root). DEV and TEST both point at `/test`; only `Environment.PROD` writes to root.
+- All three environments' data live in the same Firebase project, DEV's under `/dev`, TEST's under `/test` and PROD's at the root. Only `Environment.PROD` writes to the root, except for `all_items2`: `run_add_fields.py` edits the one catalog that every environment reads.
 - `controller/authorization.py::check_common_authority` checks both `DISCORD_BOT_SECRET` and `TEST_DISCORD_BOT_SECRET` from the env directly (not via `EnvironmentConfig`), so both must be set if you want bot calls to work in either env.

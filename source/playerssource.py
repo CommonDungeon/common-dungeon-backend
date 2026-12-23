@@ -13,8 +13,7 @@ global player_characters_ref
 global player_characters_path
 
 
-def init_players_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_players_source(prefix: str):
     global players_path
     players_path = f"{prefix}/players"
     global players_ref

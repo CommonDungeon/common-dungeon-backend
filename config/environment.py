@@ -73,16 +73,22 @@ class EnvironmentConfig:
         return cls.is_prod()
     
     @classmethod
-    def should_use_test_data_sources(cls) -> bool:
-        return cls.is_dev() or cls.is_test()
+    def get_firebase_prefix(cls) -> str:
+        """Firebase path that holds the current environment's data. Prod's is the root."""
+        if cls.is_prod():
+            return ""
+        elif cls.is_test():
+            return "/test"
+        else:
+            return "/dev"
 
     @classmethod
     def get_database_path(cls) -> str:
         """Absolute path of the SQLite database file for the current environment.
 
-        Unlike the Firebase sources, DEV and TEST do not share one store behind a
-        '/test' path prefix: test and prod are separate Fly apps with separate
-        volumes, so their databases are already physically separate files.
+        Unlike the Firebase sources, the environments do not share one store behind
+        path prefixes: test and prod are separate Fly apps with separate volumes, so
+        their databases are already physically separate files.
 
         The path is always absolute. A relative path would silently write to the
         container rootfs instead of the mounted volume, and be lost on every deploy.

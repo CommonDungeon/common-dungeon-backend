@@ -7,8 +7,7 @@ global shop_ref
 global last_shop_date
 
 
-def init_shop_source(is_test: bool):
-    prefix = "/test" if is_test else ""
+def init_shop_source(prefix: str):
     global shop_ref
     global last_shop_date
     shop_ref = db.reference(f"{prefix}/magic_shop_items")
