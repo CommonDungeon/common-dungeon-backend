@@ -1906,6 +1906,18 @@ Further documentation of this endpoint is omitted on purpose.
 
 ---
 
+#### `GET /download_sqlite_backup`
+Downloads a consistent copy of the SQLite database as a standalone `.db` file. Used for manual backups.
+Further documentation of this endpoint is omitted on purpose.
+
+---
+
+#### `POST /upload_backup`
+Runs one backup now: uploads a Firebase dump and a copy of the SQLite database to pCloud, as the daily backup does.
+Further documentation of this endpoint is omitted on purpose.
+
+---
+
 ### Home
 
 #### `GET /`
