@@ -9,6 +9,7 @@ from model.playerrole import PlayerRole, player_role_from_name
 from model.playerstatus import PlayerStatus, player_status_from_name
 from source.sourcefields import *
 from source import playerssource
+from provider import itemsprovider
 from util import utils, charactersutils
 from typing import Optional
 
@@ -34,24 +35,7 @@ def add_or_update_players(players: list[Player]):
             PLAYER_FIELD_VERY_RARE_TOKENS: player.very_rare_tokens,
             PLAYER_FIELD_LEGENDARY_TOKENS: player.legendary_tokens,
             PLAYER_FIELD_LAST_PLAYED: player.last_played,
-            PLAYER_FIELD_RESERVED_ITEMS: list(
-                map(
-                    lambda item: {
-                        ITEM_FIELD_NAME: item.name,
-                        ITEM_FIELD_DESCRIPTION: item.description,
-                        ITEM_FIELD_PRICE: item.price,
-                        ITEM_FIELD_RARITY: item.rarity.rarity,
-                        ITEM_FIELD_RARITY_LEVEL: item.rarity.rarity_level,
-                        ITEM_FIELD_ATTUNEMENT: item.attunement,
-                        ITEM_FIELD_CONSUMABLE: item.consumable,
-                        ITEM_FIELD_OFFICIAL: item.official,
-                        ITEM_FIELD_BANNED: item.banned,
-                        ITEM_FIELD_ALWAYS_AVAILABLE: item.always_available,
-                        ITEM_FIELD_VARIANTS: item.variants
-                    },
-                    player.reserved_items
-                )
-            ),
+            PLAYER_FIELD_RESERVED_ITEMS: list(map(itemsprovider.map_item_to_item_data, player.reserved_items)),
             PLAYER_FIELD_INVENTORY_MESSAGES: {f'i{inventory_message.beginning_index}': inventory_message.message_id
                                               for inventory_message in player.inventory_messages},
             PLAYER_FIELD_RESERVED_ITEMS_MESSAGES: {
@@ -62,20 +46,10 @@ def add_or_update_players(players: list[Player]):
             player_data[player.player_id][PLAYER_FIELD_INVENTORY] = list(
                 map(
                     lambda item: {
-                        ITEM_FIELD_NAME: item.name,
-                        ITEM_FIELD_DESCRIPTION: item.description,
-                        ITEM_FIELD_PRICE: item.price,
-                        ITEM_FIELD_RARITY: item.rarity.rarity,
-                        ITEM_FIELD_RARITY_LEVEL: item.rarity.rarity_level,
-                        ITEM_FIELD_ATTUNEMENT: item.attunement,
-                        ITEM_FIELD_CONSUMABLE: item.consumable,
-                        ITEM_FIELD_OFFICIAL: item.official,
-                        ITEM_FIELD_BANNED: item.banned,
-                        ITEM_FIELD_ALWAYS_AVAILABLE: item.always_available,
+                        **itemsprovider.map_item_to_item_data(item),
                         INVENTORY_ITEM_FIELD_QUANTITY: item.quantity,
                         INVENTORY_ITEM_FIELD_INDEX: item.index,
                         INVENTORY_ITEM_FIELD_SELLABLE: item.sellable,
-                        ITEM_FIELD_VARIANTS: item.variants,
                         INVENTORY_ITEM_FIELD_VARIANT: item.variant,
                         INVENTORY_ITEM_FIELD_CURRENT_HOLDER: item.current_holder
                     },
@@ -215,7 +189,8 @@ def map_player_object(player_id, player_data: dict) -> Player:
                     index=item[INVENTORY_ITEM_FIELD_INDEX],
                     sellable=True if INVENTORY_ITEM_FIELD_SELLABLE not in item else item[INVENTORY_ITEM_FIELD_SELLABLE],
                     variant=None if INVENTORY_ITEM_FIELD_VARIANT not in item else item[INVENTORY_ITEM_FIELD_VARIANT],
-                    current_holder=None if INVENTORY_ITEM_FIELD_CURRENT_HOLDER not in item else item[INVENTORY_ITEM_FIELD_CURRENT_HOLDER]
+                    current_holder=None if INVENTORY_ITEM_FIELD_CURRENT_HOLDER not in item else item[INVENTORY_ITEM_FIELD_CURRENT_HOLDER],
+                    item_id=item.get(ITEM_REFERENCE_FIELD_ITEM_ID)
                 ),
                 utils.filter_not_none(player_data[PLAYER_FIELD_INVENTORY])
             )
@@ -233,7 +208,8 @@ def map_player_object(player_id, player_data: dict) -> Player:
                     banned=False if ITEM_FIELD_BANNED not in item else item[ITEM_FIELD_BANNED],
                     always_available=False if ITEM_FIELD_ALWAYS_AVAILABLE not in item else item[
                         ITEM_FIELD_ALWAYS_AVAILABLE],
-                    variants=None if ITEM_FIELD_VARIANTS not in item else item[ITEM_FIELD_VARIANTS]
+                    variants=None if ITEM_FIELD_VARIANTS not in item else item[ITEM_FIELD_VARIANTS],
+                    item_id=item.get(ITEM_REFERENCE_FIELD_ITEM_ID)
                 ),
                 reserved_items
             )

@@ -56,7 +56,7 @@ def firebase_normalize(value):
 
 
 class FakeRef:
-    """In-memory stand-in for the firebase_admin.db.Reference calls the item and shop code makes."""
+    """In-memory stand-in for the firebase_admin.db.Reference calls the item, shop and player code makes."""
 
     def __init__(self, value=None):
         self.value = value
@@ -66,3 +66,12 @@ class FakeRef:
 
     def set(self, value):
         self.value = firebase_normalize(json.loads(json.dumps(value)))
+
+    def update(self, value):
+        self.set({**(self.value or {}), **value})
+
+    def order_by_key(self):
+        return self
+
+    def equal_to(self, key):
+        return FakeRef({key: self.value[key]} if key in (self.value or {}) else {})

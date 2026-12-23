@@ -1,4 +1,4 @@
-from provider import charactersprovider
+from provider import charactersprovider, itemsprovider
 from util.itemutils import *
 from model.player import Player
 from model.character import Character
@@ -48,36 +48,48 @@ def add_dummy_item_to_inventory(player_id, item_name, item_rarity, item_rarity_l
     rarity = rarity_strings_to_rarity(item_rarity, item_rarity_level)
     if rarity is None:
         return False
-    add_single_quantity_item_to_inventory(
-        player_id=player_id,
-        new_item=InventoryItem(
-                    name=item_name,
-                    description="*dummy item has no description*",
-                    price="*dummy item has no price in gold*",
-                    rarity=rarity,
-                    attunement=True,
-                    consumable=False,
-                    official=False,
-                    banned=True,
-                    always_available=False,
-                    quantity=1,
-                    index=0,
-                    sellable=sellable
-                )
+    new_item = InventoryItem(
+        name=item_name,
+        description="*dummy item has no description*",
+        price="*dummy item has no price in gold*",
+        rarity=rarity,
+        attunement=True,
+        consumable=False,
+        official=False,
+        banned=True,
+        always_available=False,
+        quantity=1,
+        index=0,
+        sellable=sellable
     )
+    new_item.item_id = itemsprovider.get_or_create_dummy_item_id(new_item)
+    add_single_quantity_item_to_inventory(player_id=player_id, new_item=new_item)
     return True
+
+
+def is_same_item(item: Item, other_item: Item) -> bool:
+    if item.item_id is None or other_item.item_id is None:
+        # A copy that is still in the old format has no id. Its name decides which row it will refer to.
+        return item.name.casefold() == other_item.name.casefold()
+    return item.item_id == other_item.item_id
+
+
+def stacks_with(item: InventoryItem, other_item: InventoryItem) -> bool:
+    """Whether two copies share one inventory entry. The rarity counts, because the entry is refunded at it."""
+    return is_same_item(item, other_item) and item.sellable == other_item.sellable \
+        and item.variant == other_item.variant and item.rarity == other_item.rarity
 
 
 def add_single_quantity_item_to_inventory(player_id, new_item: InventoryItem):
     player: Player = charactersprovider.get_player(player_id)
-    repeats = False
     if player.inventory is None:
         player.inventory = list()
     for item in player.inventory:
-        if new_item.name == item.name and new_item.sellable == item.sellable and new_item.variant == item.variant:
-            repeats = True
+        if stacks_with(new_item, item):
+            # Only the first one: some inventories hold the same item in two entries.
             item.quantity += 1
-    if not repeats:
+            break
+    else:
         new_item.index = len(player.inventory) + 1
         new_item.quantity = 1
         player.inventory.append(new_item)

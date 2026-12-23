@@ -580,14 +580,13 @@ def compare(old: dict, new: dict, usage: Optional[dict], report: Report, old_sta
                     f"{', '.join(sorted(holders[name]))}" for name in names if name in holders]
             if held:
                 report.add(NOTE, f"Items in players' {what} that would be {title}. Their copies keep working "
-                                 "(inventories store whole items), but they can't be bought again under that name",
+                                 "(the items' rows stay), but they can't be bought again under that name",
                            held)
         in_shop = [name for name in names if name in usage["shop"]]
         if in_shop:
-            report.add(NOTE, f"Items in the current magic shop that would be {title}: still sold from the shop's "
-                             "own copies until the next shop is generated", in_shop)
+            report.add(NOTE, f"Items in the current magic shop that would be {title}: still sold until "
+                             "the next shop is generated", in_shop)
 
-    new_by_casefold = {name.casefold(): item for name, item in new.items()}
     holders_by_casefold: dict[str, set] = defaultdict(set)
     for holders in (usage["owned"], usage["reserved"]):
         for name, who in holders.items():
@@ -599,14 +598,6 @@ def compare(old: dict, new: dict, usage: Optional[dict], report: Report, old_sta
     if owned_banned:
         report.add(WARN, f"Banned, but players own it: unban it unless there's a reason (plan Q17) "
                          f"({len(owned_banned)})", owned_banned)
-    for what, holders in (("inventories", usage["owned"]), ("reserved items", usage["reserved"])):
-        unusable = [f"{name}: {item.get(ITEM_FIELD_RARITY)!r}/{item.get(ITEM_FIELD_RARITY_LEVEL)!r}, held by "
-                    f"{', '.join(sorted(holders[name]))}"
-                    for name in sorted(n for n in holders if isinstance(n, str))
-                    for item in [new_by_casefold.get(name.casefold())] if item is not None and not priceable(item)]
-        if unusable:
-            report.add(WARN, f"Items in players' {what} whose new catalog entry can't be priced. Once step 9 "
-                             "reads copies from the catalog row, these couldn't be loaded or refunded", unusable)
 
 
 def compare_shops(old: dict, new: dict, pairs: list[tuple[str, str]], report: Report, old_static, old_pool):
