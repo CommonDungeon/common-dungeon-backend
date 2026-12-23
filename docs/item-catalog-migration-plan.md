@@ -4,7 +4,8 @@ Drafted 2026-11-12. Updated 2026-11-16 with new shop rules (Q10), filtered item 
 (Q13) and the check of v2, and 2026-11-17 with commons in the static shop only (Q12). Implemented so far:
 `tools/check_items_json.py`, step 3 (backups, merged into `main` 2026-12-23), step 4 (Alembic, merged into `main`
 2026-11-17), step 5 (prod's volume), step 6 (DEV's Firebase prefix, merged into `main` 2026-12-23), step 7 (maintenance
-mode, merged into `main` 2026-12-23), and step 8 (2026-12-23).
+mode, merged into `main` 2026-12-23), and step 8 (2026-12-23). Step 2 is done too: the friend's v4 is accepted as a
+fixed copy (2026-12-23).
 
 ## How to use this plan
 
@@ -129,15 +130,15 @@ mode, merged into `main` 2026-12-23), and step 8 (2026-12-23).
 | Q13 | Should `artifact` be a rarity? It's an official D&D rarity. The user suggested it on 2026-11-16. | Yes, as a sixth value the catalog may store. Artifacts stay banned until they have a price: players have no artifact tokens. The choices then are a new artifact token type, which touches buying, refunds, bundles and token conversion, or a price in legendary tokens. v2 has 95 artifacts, all banned. | 2026-11-17, by the user: `artifact` is a rarity the catalog may store, and artifacts stay banned. No price is planned: the user doubts they'll ever be sold for tokens. |
 | Q14 | If step 13 imports today's `all_items2` instead of the friend's catalog, Q10 shrinks its static shop from 188 items to 34. | The importer's `--legacy-shops` sets `always_available` on every minor item and every common, and bans every `+4` item. Today's shops stay as they are, except that today's 43 major commons that no shop sells join the static shop (Q12, step 8). | Follows from Q15, 2026-11-16 |
 | Q15 | Which items start out `always_available`? Q10 makes it the only way into the static shop. | | 2026-11-16, by the user: every minor item that isn't banned, plus the ones already marked, plus every common (Q12, 2026-11-17). The static shop then starts out as today's rule would build it from the new catalog. Later the friend curates it freely through `always_available`. The friend applies it in v3, after giving the 113 items their `rarity_level`. |
-| Q16 | v2 changes the rarity or `rarity_level` of 149 items we already price. Whose values win? | | 2026-11-16, by the user: ours. Today's catalog follows Xanathar's Guide to Everything (its p. 141 lists Immovable Rod as minor, and v2 makes it major). For items it lacks, the rarity players' copies were bought at. The friend restores them in v3; the checker warns about every difference from today's catalog. |
-| Q17 | v2 bans 15 items that players own, none of which is banned today. | | 2026-11-16, by the user: items players own shouldn't be banned, or at least most of them. The friend reviews each one; the checker lists them. |
+| Q16 | v2 changes the rarity or `rarity_level` of 149 items we already price. Whose values win? | | 2026-11-16, by the user: ours. Today's catalog follows Xanathar's Guide to Everything (its p. 141 lists Immovable Rod as minor, and v2 makes it major). For items it lacks, the rarity players' copies were bought at. The friend restores them in v3; the checker warns about every difference from today's catalog. 2026-12-23, by the user: the 70 minor values the friend kept in v3 are accepted. In v4 the friend put 34 of them back to major, and 36 stay minor (step 2). |
+| Q17 | v2 bans 15 items that players own, none of which is banned today. | | 2026-11-16, by the user: items players own shouldn't be banned, or at least most of them. The friend reviews each one; the checker lists them. 2026-12-23, by the user: the 14 owned items that v3 and v4 ban stay banned (step 2). |
 
 ## Status
 
 | Step | What | Needs | Status |
 |---|---|---|---|
 | 1 | Decide Q1–Q17 | | done 2026-11-17 |
-| 2 | Check the friend's JSON | the JSON | v2 checked 2026-11-16, and 2026-11-17 after Q12: 2 errors (113 and 210 items). The friend has the v3 to-do list and is working on v3 (2026-11-17) |
+| 2 | Check the friend's JSON | the JSON | done 2026-12-23 on `new_item_data`: a fixed copy of v4 is accepted, with 0 errors. Run it again for each new version |
 | 3 | SQLite backups; fix the Firebase backups | 1 | done 2026-11-17 on `sqlite_backups`, merged into `main` 2026-12-23; verified on prod instead of test |
 | 4 | Alembic | 1 | done 2026-11-17 on `alembic`; test and prod get stamped at their next deploy |
 | 5 | Prod runs on its SQLite volume | | done by 2026-10-23 (found 2026-11-17) |
@@ -335,6 +336,87 @@ Outcome:
        questions: Armor of Necrotic Resistance, Crystal Blade (Rapier), Fine Clothes of Mending
   - To confirm: the 45 new bans on items nobody owns, the unbanned Deck of Wonder, and the 37 removed items.
   - For information: the 59 merge-map matches Claude made.
+
+**v3, received 2026-12-04. Not accepted; v4 replaced it.**
+
+- **The file:** `docs/items_2026_v3.json`, sha256 `f56fe4dabfb20c75206c7bd3541d4fef67e9b1c2ef109959483485faca11769c`,
+  2,435 items. Archived with its report as `…/items_catalog_v2/2026-12-04_items_2026_v3{.json,.report.txt}`.
+- **The run:** 3 errors, 13 warnings against prod's 2026-12-03 backup, and checked again on 2026-12-23 against the
+  2026-12-22 one. All 3 errors were mechanical:
+  - 170 banned items with `rarity_level: null`. That's no longer an error: step 8's importer takes it.
+  - 14 items with text in `attunement`: 11 Spell Gems, Ring of Shooting Stars, Nine Lives and Dragon Thighbone Club
+  - 3 rarities outside the 5: Master's Amulet, Silvered Ammunition and Silvered Weapon
+- **Shops:** 404 items in the static shop and 700 drawable ones in the random shop, against 188 and 632 today.
+- The friend skipped most of Q16 and Q17: 70 items that are major today stayed minor, and 14 owned items stayed
+  banned. v3 also dropped `Ammunition (+1/+2/+3) (Per)`, which the static shop sells today.
+- **Decided by the user, 2026-12-23:**
+  - Q16: the friend's 70 minor values are accepted. For 64 of the 76 minor/major differences, today's major comes
+    from the old importer's default (`itemssource.extract_rarity_level`: no 5etools `tier` means major), not from
+    Xanathar's. Mariner's Armor isn't one of the 70 and goes back to minor.
+  - Q17: the 14 owned items stay banned: Badge of the Watch, Blackstaff, Elemental Gem, Hell Hound Cloak, Infiltrator's
+    Key (Exalted), Lord's Ensemble, Mind Lash, Mizzium Apparatus, Mizzium Armor, Night Caller, Pyxis of Pandemonium,
+    Scorpion Armor, Spear of Backbiting and Wildspace Orrery. Players keep their copies and can sell them back, but
+    nobody can buy another.
+
+**v4, received 2026-12-23. Accepted as a fixed copy.**
+
+- **The file:** `docs/items_2026_v4.json`, sha256 `8ed39110b5b54770801773ae488d18ebb7e18f64c18f44d1a1357aeb30762d30`,
+  2,438 items, 1,247 of them banned. Archived with its report as
+  `…/items_catalog_v2/2026-12-23_items_2026_v4{.json,.report.txt}`.
+- **The run:** 1 error, 11 warnings against prod's 2026-12-22 backup. The importer's dry run on a scratch database
+  refuses the same 28 items: commons the friend unbanned without `always_available` (Q12).
+- **Against v3:** 3 items added, none removed, 231 changed. The friend unbanned 89 items, banned 6 (Heartstone, the
+  generic Quaal's Feather Token, and Cast-Off Breastplate, Chain Mail, Ring Mail and Scale Mail), and brought back the
+  +1/+2/+3 ammunition as the static shop sells it today.
+- **v3's findings:** all 3 errors are fixed, and so are Mariner's Armor and Backpack Parachute. Still there: the double
+  spaces in Vicious Weapon's variants, Adamantine Ammunition's variants glued into one string (it's banned), and Second
+  Fiddle, which is minor but not `always_available`.
+- **Q16:** the friend put 34 of the 70 back to today's major (12 random shop, 14 static shop, 8 banned) and left 36
+  minor. Of those 36, 4 are banned, 9 are commons, which cost 1 token either way, and 23 cost half of today's price.
+- **Q17:** the same 14 owned items are banned. v4 unbans none of them and bans no other owned item.
+- **Found in v4, and already in v3:** 35 items that aren't used up are `consumable: true`, among them 7 Moon-Touched
+  swords, Orb of Direction and Obsidian Flint Dragon Plate. Both shops take the tokens for a consumable without adding
+  it to the inventory (`sell_item`, `sell_item_general`), so buyers would get nothing recorded. The checker lists this
+  only as a note.
+- **Shops:** with the 28 commons fixed, 420 items in the static shop and 771 drawable ones in the random shop.
+  - The static shop keeps 183 of today's 188 items. The other 5 are banned: 4 Devastation Orbs and Orc Stone.
+  - Of the 632 items today's random shop can draw, 538 stay, 31 move to the static shop, 58 are banned, and 5 hand-made
+    duplicates are removed, of which only `Sunblade` is owned (step 10's merge map). The 28 `+4` weapons, which today's
+    shop never draws, are removed too.
+- **The accepted file:** `~/pCloudDrive/DnD/common_dnd/development/items_catalog_v2/2026-12-23_items_2026_v4_fixed.json`,
+  sha256 `04d3ded78df3736ea4748c4154fe4cb96a68832b1e1fe4a510bc17bac8762f18`, with its report next to it. 0 errors, 10
+  warnings, and the importer's dry run takes all 2,438 items. The static shop has 417 items and the random shop 764
+  drawable ones (157 uncommon, 277 rare, 189 very rare, 141 legendary). It changes 88 items of v4:
+  1. `always_available: true` on the 28 commons
+  2. `consumable: false` on the 35 lasting items: today's value for the 20 that today's catalog has. Two of those,
+     Veteran's Cane and Pot of Awakening, do get used up in the end, but keep today's value.
+  3. `consumable: true` on 3 drinks: Orostead Iced Tea (Common) and (Very Rare), Aged Goodberry Wine
+  4. the lost line breaks on 7 items
+  5. variant names: Vicious Weapon's double spaces, "War of Warning" (War Pick), a duplicate each in Forcebreaker
+     Weapon and Scepter Weapon, and Adamantine Ammunition's glued string
+  6. `banned: true` on 10 group entries ("Multiple variations of this item exist") that were sold next to their specific
+     versions: Bag of Tricks, Crystal Ball (Legendary Version), Dragon Scale Mail, Imbued Wood Focus, Manual of Golems,
+     Orb of Shielding, Ring of Elemental Command, Ring of Resistance, Scroll of Protection and Sword of Answering
+- **Decided by the user, 2026-12-23:** ban those 10 group entries, and leave the rest as the friend wrote it, to be fixed
+  if the need arises:
+  - 14 major items stay `always_available`: the 10 Spell Gems, Balloon Pack, Mask of the Beast, Paper Bird and Sensory
+    Stone.
+  - Obsidian Flint Dragon Plate and Forcebreaker Wooden Staff stay minor and `always_available`.
+  - Cast-Off Breastplate, Chain Mail, Ring Mail and Scale Mail stay banned.
+  - 16 minor items stay out of the static shop (Q15).
+  - Black Chromatic Rose stays major and in the random shop, unlike the other 4 roses.
+- **Also accepted by the user, 2026-12-23:** the bans on 56 of today's items that nobody owns (53 of them are in a shop
+  today), Deck of Wonder's unban, and the 33 removed items. With that, every warning is accepted.
+- **For later steps:**
+  - The next version has to start from the fixed copy. The importer makes its file the whole catalog, so a fix that
+    isn't in the file is undone by the next import.
+  - Step 9: both shops also skip the inventory for any name with "potion", "scroll" or "ammunition" in it, whatever
+    `consumable` says. That hits two lasting items: Alchemist's Potion Belt and Nether Scroll of Azumar. Every other
+    item on sale with such a name is `consumable`, so the name check can go.
+  - Step 11: the draft merge map still fits this catalog, except for two entries. `Adamantine Armor` is in the catalog
+    again, and `Admantine Plate` becomes `Adamantine Armor` with the variant `Adamantine Plate Armor`. `Crystal Blade
+    (Rapier)` can become `Crystal Blade` with the variant `Crystal Rapier`. Armor of Necrotic Resistance (1 player) and
+    Fine Clothes of Mending (3 copies) still need the friend's answer.
 
 ### 3. SQLite backups (branch off `main`)
 
