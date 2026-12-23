@@ -795,51 +795,67 @@ Sell item by rarity (moderator operation).
 ---
 
 #### `GET /get_all_items`
-Get all items in system.
+Get the items of the catalog, sorted by name. Without parameters it returns all of them, banned ones included.
 
 - **Auth Required**: Regular
+- **Query Parameters** (all optional; an item has to match every one that is sent):
+  - `banned`: `true` or `false`
+  - `always_available`: `true` or `false`
+  - `attunement`: `true` or `false`
+  - `consumable`: `true` or `false`
+  - `official`: `true` or `false`
+  - `rarity`: One or more of `common`, `uncommon`, `rare`, `very rare`, `legendary` and `artifact`, separated by commas
+  - `rarity_level`: `minor`, `major` or both, separated by a comma
+- **Example**: `/get_all_items?banned=false&rarity=rare,very rare`
 - **Success Response** (200): Array of item objects
-
----
-
-#### `GET /get_all_minor_items`
-Get all minor rarity items.
-
-- **Auth Required**: Regular
-- **Success Response** (200): Array of minor items
-
----
-
-#### `GET /get_all_major_items`
-Get all major rarity items.
-
-- **Auth Required**: Regular
-- **Success Response** (200): Array of major items
+```json
+[
+  {
+    "id": 12,
+    "name": "+1 Armor",
+    "description": "You have a +1 bonus to AC while wearing this armor.",
+    "price": "1500 gp",
+    "rarity": "rare",
+    "rarity_level": "major",
+    "attunement": false,
+    "consumable": false,
+    "official": true,
+    "banned": false,
+    "always_available": true,
+    "variants": ["Breastplate Armor +1", "Chain Mail Armor +1"]
+  }
+]
+```
+  Only items that have variants have the `variants` field. A banned item can have another rarity, such as `varies`, and an
+  empty `rarity_level`.
+- **Error Response**: 400 - Unknown parameter, or a value that isn't one of the above
 
 ---
 
 #### `GET /get_all_static_shop_items`
-Get all static shop items.
+Get all static shop items, without their token prices. See [Shops](#shops) for which items those are.
 
 - **Auth Required**: Regular
-- **Success Response** (200): Array of static shop items
-
----
-
-#### `POST /invalidate_items_cache`
-Invalidate cached item data so the next request reloads from Firebase.
-
-- **Auth Required**: Admin
-- **Success Response** (200):
-```json
-{
-  "message": "Items cache invalidated."
-}
-```
+- **Success Response** (200): Array of item objects, as in `GET /get_all_items`
 
 ---
 
 ### Shops
+
+Which shop sells an item depends on its `always_available` and `banned` fields:
+
+| Item | Static shop | Magic shop |
+|------|-------------|------------|
+| `always_available`, not banned | always sold | never |
+| not `always_available`, not banned | never | can be drawn |
+| `banned` | never | never |
+
+- Every common item that isn't banned is `always_available`, so the magic shop never holds a common.
+- `rarity` and `rarity_level` set the token price. They don't decide which shop sells the item.
+- A new magic shop has 20 items: one of each character's tier (levels 1-4 uncommon, 5-9 rare, 10-14 very rare, 15-20
+  legendary), then random ones from uncommon up to the highest of those tiers.
+
+---
 
 #### `GET /static_shop_items`
 Get static shop items with token prices.
@@ -866,7 +882,9 @@ Buy item from static shop.
   "message": "item_name bought successfully."
 }
 ```
-- **Error Response**: 417 - Item could not be sold
+- **Error Responses**:
+  - 404: The static shop doesn't sell an item with this name
+  - 417: Item could not be sold
 
 ---
 

@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from sqlalchemy import func, select
 from typing import Optional
 
@@ -6,15 +5,12 @@ from db.database import session_scope
 from db.tables import Node, Rule
 from model.nodetype import NodeType
 from source.sourcefields import *
+from util.utils import now_millis
 
 
 # Hard ceiling on how deep the tree may go. Every walk raises on exceeding it rather
 # than spinning, so a malformed tree surfaces as an error instead of a hung greenlet.
 MAX_TREE_DEPTH = 64
-
-
-def _now_millis() -> int:
-    return int(datetime.now(timezone.utc).timestamp() * 1000)
 
 
 def _node_type_name(node_type) -> str:
@@ -195,7 +191,7 @@ def add_node(node_type, name, parent_id=None, body=None, sort_order=None, create
         raise ValueError("Node name cannot be blank.")
 
     clean_body = "" if body is None else str(body)
-    now = _now_millis()
+    now = now_millis()
 
     with session_scope() as session:
         if parent_id is not None:
@@ -235,7 +231,7 @@ def update_node(node_id, name, last_modified_by=None) -> Optional[dict]:
         if node is None:
             return None
         node.name = clean_name
-        node.updated_at = _now_millis()
+        node.updated_at = now_millis()
         if last_modified_by is not None:
             node.last_modified_by_player_id = last_modified_by
         session.flush()
@@ -259,7 +255,7 @@ def update_rule_body(node_id, body, last_modified_by=None) -> Optional[dict]:
         else:
             rule.body = clean_body
 
-        node.updated_at = _now_millis()
+        node.updated_at = now_millis()
         if last_modified_by is not None:
             node.last_modified_by_player_id = last_modified_by
         session.flush()
@@ -286,7 +282,7 @@ def move_node(node_id, new_parent_id, new_sort_order=None, last_modified_by=None
             _next_sort_order(session, target_parent_id, excluded_node_id=node.id)
             if new_sort_order is None else int(new_sort_order)
         )
-        node.updated_at = _now_millis()
+        node.updated_at = now_millis()
         if last_modified_by is not None:
             node.last_modified_by_player_id = last_modified_by
         session.flush()
@@ -304,7 +300,7 @@ def reorder_children(parent_id, ordered_node_ids, last_modified_by=None):
     if len(set(requested_ids)) != len(requested_ids):
         raise ValueError("The requested order contains duplicate node ids.")
 
-    now = _now_millis()
+    now = now_millis()
     with session_scope() as session:
         current_ids = set(
             session.execute(select(Node.id).where(_parent_matches(parent_id))).scalars().all()

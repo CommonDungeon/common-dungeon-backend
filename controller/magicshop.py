@@ -1,7 +1,6 @@
 from __future__ import print_function
 
 import copy
-import re
 from controller import characters
 from provider import magicshopprovider, itemsprovider
 from typing import Optional
@@ -44,77 +43,25 @@ def generate_new_magic_shop(character_levels_csv: str) -> str:
 
 
 def generate_random_shop_list(character_levels_csv: str) -> list[Item]:
-    # temporary way to ban '+4' weapons; should be removed when banning functionality is implemented
-    plus_4_pattern = r'\+\s*4'
+    """One item of each character's tier, then uncommon items and up, to the highest tier, until the shop is full."""
     character_levels_list: list = split_strip(character_levels_csv, ',')
     if len(character_levels_list) >= SHOP_MAX_NUMBER_OF_ITEMS:
         raise Exception("Too many character levels. Can't generate that many items.")
     character_rarity_ordinal_list = list(map(lambda it: level_to_rarity_ordinal(int(it)), character_levels_list))
     character_rarity_ordinal_list.sort(reverse=True)
     max_rarity_ordinal = max(character_rarity_ordinal_list)
-    items_from_firebase: list[Item] = itemsprovider.get_all_major_items()
-    filtered_items = list()
-    common = list()
-    uncommon = list()
-    rare = list()
-    very_rare = list()
-    legendary = list()
-    for item in items_from_firebase:
-        if item.banned or item.always_available:
-            continue
-        rarity = item.rarity
-        if rarity.rarity == COMMON and max_rarity_ordinal >= COMMON_ORDINAL:
-            common.append(item)
-        elif rarity.rarity == UNCOMMON and max_rarity_ordinal >= UNCOMMON_ORDINAL:
-            uncommon.append(item)
-            filtered_items.append(item)
-        elif rarity.rarity == RARE and max_rarity_ordinal >= RARE_ORDINAL:
-            rare.append(item)
-            filtered_items.append(item)
-        elif rarity.rarity == VERY_RARE and max_rarity_ordinal >= VERY_RARE_ORDINAL:
-            very_rare.append(item)
-            filtered_items.append(item)
-        elif rarity.rarity == LEGENDARY and max_rarity_ordinal >= LEGENDARY_ORDINAL and not re.search(plus_4_pattern,
-                                                                                                      item.name):
-            legendary.append(item)
-            filtered_items.append(item)
+    pool: list[Item] = itemsprovider.get_random_shop_pool(
+        [rarity for rarity in RARITIES if UNCOMMON_ORDINAL <= rarity_to_ordinal(rarity) <= max_rarity_ordinal]
+    )
     magic_shop_list = list()
     for character_rarity_ordinal in character_rarity_ordinal_list:
-        if character_rarity_ordinal == COMMON_ORDINAL:
-            pop_random_copy_into(origin=common, destination=magic_shop_list)
-        elif character_rarity_ordinal == UNCOMMON_ORDINAL:
-            pop_random_copy_into(origin=uncommon, destination=magic_shop_list)
-        elif character_rarity_ordinal == RARE_ORDINAL:
-            pop_random_copy_into(origin=rare, destination=magic_shop_list)
-        elif character_rarity_ordinal == VERY_RARE_ORDINAL:
-            pop_random_copy_into(origin=very_rare, destination=magic_shop_list)
-        elif character_rarity_ordinal == LEGENDARY_ORDINAL:
-            pop_random_copy_into(origin=legendary, destination=magic_shop_list)
-
-    remaining_number = SHOP_MAX_NUMBER_OF_ITEMS - len(magic_shop_list)
-    if remaining_number > 0:
-        filer_all_out(to_be_removed=magic_shop_list, to_remove_from=filtered_items)
-        rest_items = random.sample(filtered_items, remaining_number)
-        for item in rest_items:
-            magic_shop_list.append(item)
+        magic_item = random.choice(
+            [item for item in pool if rarity_to_ordinal(item.rarity.rarity) == character_rarity_ordinal]
+        )
+        pool.remove(magic_item)
+        magic_shop_list.append(magic_item)
+    magic_shop_list.extend(random.sample(pool, SHOP_MAX_NUMBER_OF_ITEMS - len(magic_shop_list)))
     return magic_shop_list
-
-
-def pop_random_copy_into(origin: list, destination: list):
-    original_element = random.choice(origin)
-    index: int = origin.index(original_element)
-    origin.pop(index)
-    element_clone = copy.deepcopy(original_element)
-    destination.append(element_clone)
-
-
-def filer_all_out(to_be_removed: list[Item], to_remove_from: list[Item]):
-    for item_to_compare in to_be_removed:
-        for item_to_remove in to_remove_from:
-            if item_to_compare.name == item_to_remove.name:
-                index = to_remove_from.index(item_to_remove)
-                to_remove_from.pop(index)
-                break
 
 
 def get_current_shop_string() -> str:

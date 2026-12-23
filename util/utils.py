@@ -1,4 +1,5 @@
 import copy
+from datetime import datetime, timezone
 from typing import Callable
 
 COMMON = "common"
@@ -11,8 +12,14 @@ VERY_RARE = "very rare"
 VERY_RARE_ORDINAL = 4
 LEGENDARY = "legendary"
 LEGENDARY_ORDINAL = 5
+# An official D&D rarity without a token price, so the catalog holds artifacts only as banned items.
+ARTIFACT = "artifact"
 TYPE_MINOR = "minor"
 TYPE_MAJOR = "major"
+
+# The rarities and rarity levels that together give an item its token price.
+RARITIES = (COMMON, UNCOMMON, RARE, VERY_RARE, LEGENDARY)
+RARITY_LEVELS = (TYPE_MINOR, TYPE_MAJOR)
 
 infinite_quantity = -1
 
@@ -297,3 +304,8 @@ def dict_first_key(queried_dict):
 
 def str_to_bool(s) -> bool:
     return s.lower() in ['true', '1', 'yes', 'on']
+
+
+def now_millis() -> int:
+    """Epoch milliseconds, UTC: how the SQLite tables store times."""
+    return int(datetime.now(timezone.utc).timestamp() * 1000)

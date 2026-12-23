@@ -28,16 +28,7 @@ import tempfile
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
 
-from config.environment import EnvironmentConfig  # noqa: E402
-
-
-def _point_app_at(database_path):
-    """Make db.database build its engine on database_path. Call before importing it."""
-    if 'db.database' in sys.modules:
-        raise RuntimeError('db.database was imported before its path was set')
-    EnvironmentConfig.get_database_path = classmethod(lambda cls: database_path)
-    from db import database
-    return database
+from tools.scratch import point_app_at  # noqa: E402
 
 
 def _schema(database, database_path):
@@ -63,7 +54,7 @@ def check_fresh_database():
     with tempfile.TemporaryDirectory() as scratch:
         migrated_path = os.path.join(scratch, 'migrated.db')
         created_path = os.path.join(scratch, 'create_all.db')
-        database = _point_app_at(migrated_path)
+        database = point_app_at(migrated_path)
 
         database.init_database()
         database.engine.dispose()
@@ -151,7 +142,7 @@ def check_upgrade_of_copy(source_path):
         revision_before = _revision(copy_path)
         print(f'Copy of {source_path}: revision {revision_before}, rows {before["row counts"]}.')
 
-        database = _point_app_at(copy_path)
+        database = point_app_at(copy_path)
         database.init_database()
         database.engine.dispose()
         after_first = _state(copy_path)
