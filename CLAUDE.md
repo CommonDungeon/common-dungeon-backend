@@ -32,6 +32,19 @@ authlib requests pcloud Flask-Limiter[redis] SQLAlchemy alembic
 
 When changing environments you usually edit two things: `CURRENT_ENV` and the active `fly.toml` block.
 
+## Maintenance mode
+
+While the environment variable `MAINTENANCE_MODE` is `1`, every request gets a JSON 503, "Down for maintenance", and new websocket connections are refused. Unset or any other value means off. It's read at startup (`EnvironmentConfig.is_maintenance_mode`), and `request/flaskbase.py` does the refusing.
+
+- **On**: `fly secrets set MAINTENANCE_MODE=1 -a <app>`. **Off**: `fly secrets unset MAINTENANCE_MODE -a <app>`. Each one restarts the app. To have a deploy start in maintenance mode, set it with `--stage` before the deploy.
+- It's set only during maintenance, so it's the exception to "a new variable goes into `.env` and into both apps". For a local run: `MAINTENANCE_MODE=1 venv/bin/python main.py`.
+- `MAINTENANCE_ENDPOINTS` in `flaskbase.py` lists what still answers: `GET /`, `GET /download_all_data` and `GET /download_sqlite_backup`, the last two still behind `BACKUP_PASSWORD`. `POST /upload_backup` is refused.
+- It stops requests, not the app: the startup still migrates the database, and prod's periodic backup loop still runs.
+- The refusal has to stay registered before Flask-Limiter, whose key function asks Discord about the token on every request. OPTIONS requests pass, so that the browser's CORS preflight succeeds and the website can read the 503.
+- Socket.IO's middleware answers `/socket.io/` before Flask sees the request, so maintenance mode takes it out and Flask refuses those requests too. Don't refuse in a `connect` handler instead: the website's client doesn't retry after that, and open pages would stay disconnected until a reload.
+  - A client that opens a websocket without polling first gets the 101 and then an immediate close instead of the 503, because gevent-websocket accepts the upgrade before the app runs.
+- The Discord bot can't start during maintenance, because it connects to the websocket once at startup and fails if that's refused. A bot that is already running reconnects by itself afterwards.
+
 ## Architecture
 
 Strict layered Python package, no framework or DI — wiring is by import order. **Request → Controller → Provider → Source → Firebase.** Skip layers only when the request is a thin pass-through.

@@ -71,6 +71,10 @@ class EnvironmentConfig:
     @classmethod
     def should_enable_backup(cls) -> bool:
         return cls.is_prod()
+
+    @classmethod
+    def is_maintenance_mode(cls) -> bool:
+        return os.getenv('MAINTENANCE_MODE') == '1'
     
     @classmethod
     def get_firebase_prefix(cls) -> str:

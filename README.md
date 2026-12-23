@@ -34,6 +34,7 @@ This document describes all available API endpoints, what they do, request forma
 | 422 | Unprocessable entity |
 | 498 | Token expired |
 | 500 | Server error |
+| 503 | Down for maintenance (see [Maintenance Mode](#maintenance-mode)) |
 
 All error responses follow this format:
 ```json
@@ -41,6 +42,23 @@ All error responses follow this format:
   "message": "Error description"
 }
 ```
+
+### Maintenance Mode
+
+While the server is in maintenance mode, every request gets a 503, whatever its token:
+```json
+{
+  "message": "Down for maintenance"
+}
+```
+
+Only these endpoints still answer:
+- `GET /`
+- `GET /download_all_data`
+- `GET /download_sqlite_backup`
+
+New WebSocket connections are refused too. A client that keeps retrying, as Socket.IO clients do after losing a
+connection, gets through once maintenance is over.
 
 ---
 

@@ -27,6 +27,10 @@ def check_bot_secret(bot_secret) -> bool:
     return bot_secret == os.getenv(bot_secret_env_key)
 
 
+def check_backup_password(backup_password: str) -> bool:
+    return backup_password == os.getenv('BACKUP_PASSWORD')
+
+
 def check_discord_token(token):
     url = "https://discord.com/api/v10/users/@me"  # TODO: remove or extract into a variable the discord api version
     headers = {
@@ -69,8 +73,7 @@ def execute_regular_request(action):
 
 def execute_backup_request(action):
     token = extract_token()
-    expected = os.getenv('BACKUP_PASSWORD')
-    if token and expected and token == expected:
+    if token and check_backup_password(token):
         return action()
     return jsonify({'message': 'Unauthorized request.'}), 401
 
