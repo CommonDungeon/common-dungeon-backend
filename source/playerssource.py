@@ -1,4 +1,5 @@
 from firebase_admin import db
+from source import itemtablesource
 from source.sourcefields import *
 from typing import Optional
 from util import utils, charactersutils
@@ -11,6 +12,12 @@ global player_inventories_ref
 global player_inventories_path
 global player_characters_ref
 global player_characters_path
+
+# What an inventory entry stores besides the reference to its item.
+INVENTORY_ENTRY_FIELDS = (
+    INVENTORY_ITEM_FIELD_QUANTITY, INVENTORY_ITEM_FIELD_INDEX, INVENTORY_ITEM_FIELD_SELLABLE,
+    INVENTORY_ITEM_FIELD_VARIANT, INVENTORY_ITEM_FIELD_CURRENT_HOLDER
+)
 
 
 def init_players_source(prefix: str):
@@ -78,6 +85,9 @@ def assemble_player(player_id, player_object, include_inventory, include_charact
         player_object.pop(PLAYER_FIELD_INVENTORY)
     if not include_characters and PLAYER_FIELD_CHARACTERS in player_object:
         player_object.pop(PLAYER_FIELD_CHARACTERS)
+    itemtablesource.fill_in_items(
+        [*player_object.get(PLAYER_FIELD_INVENTORY, []), *player_object.get(PLAYER_FIELD_RESERVED_ITEMS, [])]
+    )
     return player_object
 
 
@@ -157,6 +167,11 @@ def _normalize_characters_for_response(characters_data):
 
 
 def update_in_players(players_data):
+    for player_object in players_data.values():
+        if PLAYER_FIELD_RESERVED_ITEMS in player_object:
+            player_object[PLAYER_FIELD_RESERVED_ITEMS] = itemtablesource.to_item_references(
+                player_object[PLAYER_FIELD_RESERVED_ITEMS], own_fields=()
+            )
     for player_id in players_data:
         player_object = players_data[player_id]
         if PLAYER_FIELD_INVENTORY in player_object:
@@ -170,7 +185,10 @@ def update_in_players(players_data):
 
 
 def update_in_player_inventories(inventory_data):
-    player_inventories_ref.update(inventory_data)
+    player_inventories_ref.update({
+        player_id: itemtablesource.to_item_references(inventory, INVENTORY_ENTRY_FIELDS)
+        for player_id, inventory in inventory_data.items()
+    })
 
 
 def update_in_player_characters(characters_data):

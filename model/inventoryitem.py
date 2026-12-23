@@ -7,7 +7,7 @@ class InventoryItem(Item):
     def __init__(self, name: str, description: str, price: str, rarity: Rarity, attunement: bool, consumable: bool,
                  official: bool, banned: bool, always_available: bool, quantity: int, index: int, sellable: bool,
                  variants: Optional[list[str]] = None, variant: Optional[str] = None,
-                 current_holder: Optional[str] = None):
+                 current_holder: Optional[str] = None, item_id: Optional[int] = None):
         super().__init__(
             name=name,
             description=description,
@@ -18,7 +18,8 @@ class InventoryItem(Item):
             official=official,
             banned=banned,
             always_available=always_available,
-            variants=variants
+            variants=variants,
+            item_id=item_id
         )
         self.quantity: int = quantity
         self.index: int = index

@@ -30,6 +30,7 @@ def generate_new_magic_shop(character_levels_csv: str) -> str:
             banned=magic_item.banned,
             always_available=magic_item.always_available,
             variants=magic_item.variants,
+            item_id=magic_item.item_id,
             quantity=infinite_quantity,
             index=counter,
             sold=False,
@@ -111,17 +112,14 @@ def sell_item_general(player_id, item: Item) -> bool:
             banned=item.banned,
             always_available=item.always_available,
             variants=item.variants,
+            item_id=item.item_id,
             quantity=1,
             index=-1,  # Expected to be set by the item adding function
             price="no price set",
             sellable=True
         )
     if characters.subtract_player_tokens_for_rarity(player_id, item.rarity.rarity, item.rarity.rarity_level):
-        item_name_lower = item.name.lower()
-        is_probably_not_consumable = "potion" not in item_name_lower and "scroll" not in item_name_lower \
-                                     and "ammunition" not in item_name_lower
-
-        if not item.consumable and is_probably_not_consumable:
+        if not item.consumable:
             characters.add_single_quantity_item_to_inventory(player_id, copy.deepcopy(inventory_item))
         return True
     return False

@@ -2,6 +2,7 @@ from model.shopitem import ShopItem
 from source.sourcefields import *
 from model.rarity import rarity_strings_to_rarity
 from source import magicshopsource
+from provider import itemsprovider
 
 
 def set_in_magic_shop(items: list[ShopItem]):
@@ -9,21 +10,11 @@ def set_in_magic_shop(items: list[ShopItem]):
     for item in items:
         items_data.append(
             {
-                ITEM_FIELD_NAME: item.name,
-                ITEM_FIELD_DESCRIPTION: item.description,
-                ITEM_FIELD_PRICE: item.price,
-                ITEM_FIELD_RARITY: item.rarity.rarity,
-                ITEM_FIELD_RARITY_LEVEL: item.rarity.rarity_level,
-                ITEM_FIELD_ATTUNEMENT: item.attunement,
-                ITEM_FIELD_CONSUMABLE: item.consumable,
-                ITEM_FIELD_OFFICIAL: item.official,
-                ITEM_FIELD_BANNED: item.banned,
-                ITEM_FIELD_ALWAYS_AVAILABLE: item.always_available,
+                **itemsprovider.map_item_to_item_data(item),
                 INVENTORY_ITEM_FIELD_QUANTITY: item.quantity,
                 INVENTORY_ITEM_FIELD_INDEX: item.index,
                 INVENTORY_ITEM_FIELD_SELLABLE: item.sellable,
-                SHOP_ITEM_FIELD_SOLD: item.sold,
-                ITEM_FIELD_VARIANTS: item.variants
+                SHOP_ITEM_FIELD_SOLD: item.sold
             }
         )
     magicshopsource.set_in_magic_shop(items_data)
@@ -50,7 +41,8 @@ def get_magic_shop_items() -> list[ShopItem]:
                 sellable=True if INVENTORY_ITEM_FIELD_SELLABLE not in source_item else source_item[
                     INVENTORY_ITEM_FIELD_SELLABLE],
                 sold=source_item[SHOP_ITEM_FIELD_SOLD],
-                variants=None if ITEM_FIELD_VARIANTS not in source_item else source_item[ITEM_FIELD_VARIANTS]
+                variants=None if ITEM_FIELD_VARIANTS not in source_item else source_item[ITEM_FIELD_VARIANTS],
+                item_id=source_item.get(ITEM_REFERENCE_FIELD_ITEM_ID)
             )
         )
     return shop_items

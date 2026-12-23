@@ -4,8 +4,8 @@ Drafted 2026-11-12. Updated 2026-11-16 with new shop rules (Q10), filtered item 
 (Q13) and the check of v2, and 2026-11-17 with commons in the static shop only (Q12). Implemented so far:
 `tools/check_items_json.py`, step 3 (backups, merged into `main` 2026-12-23), step 4 (Alembic, merged into `main`
 2026-11-17), step 5 (prod's volume), step 6 (DEV's Firebase prefix, merged into `main` 2026-12-23), step 7 (maintenance
-mode, merged into `main` 2026-12-23), and step 8 (2026-12-23). Step 2 is done too: the friend's v4 is accepted as a
-fixed copy (2026-12-23).
+mode, merged into `main` 2026-12-23), step 8 (2026-12-23) and step 9 (2026-12-23). Step 2 is done too: the friend's v4
+is accepted as a fixed copy (2026-12-23).
 
 ## How to use this plan
 
@@ -145,7 +145,7 @@ fixed copy (2026-12-23).
 | 6 | DEV gets its own Firebase prefix | 1 (Q5) | done 2026-12-23 on `dev_firebase_prefix`, merged into `main` the same day |
 | 7 | Maintenance mode | | done 2026-12-23 on `maintenance_mode`, merged into `main` the same day |
 | 8 | `item` table, SQL catalog, importer, shop rules | 1, 4 | done 2026-12-23 on `new_item_data` |
-| 9 | Inventories, reserved items and the magic shop as references | 6, 8 | todo |
+| 9 | Inventories, reserved items and the magic shop as references | 6, 8 | done 2026-12-23 on `new_item_data` |
 | 10 | Migration script | 9 | todo |
 | 11 | Dry run on a fresh prod dump | 2, 10 | todo |
 | 12 | Rehearsal on the test app | 3, 7, 11 | todo |
@@ -704,7 +704,20 @@ Outcome: done 2026-12-23 on `new_item_data`.
   - reading the old and the new format, and an id that doesn't exist
 - Q1 found no other code reading those Firebase paths, so no other client changes.
 
-Outcome:
+Outcome: done 2026-12-23 on `new_item_data`.
+- Reserved items and magic shop entries also store `rarity` and `rarity_level`, unlike the table above: a banned row may
+  have no price, and then its player or the whole shop couldn't be loaded.
+- `itemtablesource.fill_in_items` and `to_item_references` do the reading and writing for `playerssource` and
+  `magicshopsource`. That covers `/update_in_players` too, through which the bot sends back whole players without
+  `item_id`.
+- Step 10 can reuse `to_item_references` and `get_or_create_item_ids`. The first gives every new row the origin
+  `player_copy`, so step 10 has to recognize the dummy items itself, by their description.
+- On prod's 2026-12-22 dump with the accepted catalog and no merge map: 68 rows made, and every entry kept its own
+  fields.
+- Steps 12 and 13: don't restore an older SQLite backup alone. Newer ids would point nowhere, and later be handed out
+  again to other items. Restore the Firebase paths from the dump with the same timestamp.
+- An id without a row reads as "Unknown item #id". If the bot writes that player back, it becomes a row with that name.
+- The bot's `sell_item_general` still skips names with "potion", "scroll" or "ammunition".
 
 ### 10. Migration script (`new_item_data`)
 

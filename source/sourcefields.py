@@ -16,6 +16,9 @@ ITEM_FIELD_VARIANTS = "variants"
 ITEM_FIELD_IN_CATALOG = "in_catalog"
 ITEM_FIELD_ORIGIN = "origin"
 
+# In inventories, reserved items and the magic shop: the id of the item's row in the item table.
+ITEM_REFERENCE_FIELD_ITEM_ID = "item_id"
+
 INVENTORY_ITEM_FIELD_QUANTITY = "quantity"
 INVENTORY_ITEM_FIELD_INDEX = "index"
 INVENTORY_ITEM_FIELD_SELLABLE = "sellable"

@@ -177,7 +177,11 @@ Get a specific player's data.
   - `player_id` (required): Player ID
   - `include_inventory` (optional): `"true"` or `"false"` (default: `"false"`)
   - `include_characters` (optional): `"true"` or `"false"` (default: `"false"`)
-- **Success Response** (200): Player object with optional inventory/characters
+- **Success Response** (200): Player object with optional inventory/characters. The entries of `inventory` and
+  `reserved_items` are item objects as in `GET /get_all_items`, with these differences:
+  - `item_id` instead of `id`. A copy that is still stored in the old format has none.
+  - `rarity` and `rarity_level` are the ones the copy was bought or reserved at. They set the price and the refund.
+  - Inventory entries also have `quantity`, `index` and `sellable`, and `variant` and `current_holder` when set.
 - **Error Response**: 417 - Player not found
 
 ---
@@ -340,9 +344,12 @@ Bulk update multiple players.
 - **Request Body**:
 ```json
 {
-  "players_data": [...]
+  "players_data": {...}
 }
 ```
+  - `players_data`: Player objects by player ID, as `GET /get_player` returns them. In `inventory` and `reserved_items`
+    only the reference to the item is stored: an entry without `item_id` is matched to an item by name, ignoring
+    capitalization, and if none has that name, a new item is added outside the catalog.
 - **Success Response** (200):
 ```json
 {
@@ -685,7 +692,8 @@ Calculate sessions required to advance from the given current levels to the next
 ### Inventory & Items
 
 #### `POST /add_to_inventory`
-Add item to player inventory (manual admin operation).
+Add item to player inventory (manual admin operation). If an item has this name, ignoring capitalization, the entry
+refers to it. Otherwise a new item is added outside the catalog. Either way the entry keeps the given rarity.
 
 - **Auth Required**: Moderator
 - **Request Body**:
@@ -710,7 +718,7 @@ Add item to player inventory (manual admin operation).
 ---
 
 #### `POST /sell_item_from_inventory`
-Sell/refund item from player inventory.
+Sell/refund item from player inventory. The refund depends on the rarity the item was bought at.
 
 - **Auth Required**: Regular
 - **Request Body**:
@@ -892,7 +900,9 @@ Buy item from static shop.
 Get current magic shop items.
 
 - **Auth Required**: Regular
-- **Success Response** (200): Array of magic shop items
+- **Success Response** (200): Array of item objects as in `GET /get_all_items`, but with `item_id` instead of `id`, and
+  also `index`, `quantity` (`-1` is unlimited), `sold` and `sellable`. `rarity` and `rarity_level` are the ones the shop
+  was generated with.
 
 ---
 
@@ -959,6 +969,9 @@ Update magic shop items.
   "items": [...]
 }
 ```
+  - `items`: Entries with `index`, `quantity`, `sold`, `sellable`, and either `item_id` or a whole item object. A whole
+    item is matched by name, as in `POST /update_in_players`. `rarity` and `rarity_level` set the price; with `item_id`
+    they can be left out, and the item's own count.
 - **Success Response** (200):
 ```json
 {

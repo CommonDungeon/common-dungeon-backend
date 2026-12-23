@@ -139,6 +139,6 @@ class Item(Base):
             name='item_common_always_available_unless_banned',
         ),
         Index('ix_item_name', 'name', unique=True),
-        # Inventories will refer to items by id, so an id must never be handed out twice.
+        # Inventories refer to items by id, so an id must never be handed out twice.
         {'sqlite_autoincrement': True},
     )
