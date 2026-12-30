@@ -6,6 +6,15 @@ from flask import request, jsonify
 from controller import staticshop, magicshop
 from util import utils
 from source import sourcefields
+from werkzeug.exceptions import Conflict
+
+
+def _get_price_in_tokens(item: dict) -> int:
+    return utils.tokens_per_rarity_number(
+        #  TODO: move these to somewhere more appropriate (source/provider)
+        rarity=item[sourcefields.ITEM_FIELD_RARITY],
+        rarity_level=item[sourcefields.ITEM_FIELD_RARITY_LEVEL]
+    )
 
 
 @app.route('/get_magic_shop_last_date')
@@ -22,11 +31,7 @@ def get_static_shop_items():
     def get_static_shop_items_action(token):
         static_shop_items_data = itemsprovider.get_all_static_shop_items_data()
         for item in static_shop_items_data:
-            item['price_in_tokens'] = utils.tokens_per_rarity_number(
-                #  TODO: move these to somewhere more appropriate (source/provider)
-                rarity=item[sourcefields.ITEM_FIELD_RARITY],
-                rarity_level=item[sourcefields.ITEM_FIELD_RARITY_LEVEL]
-            )
+            item['price_in_tokens'] = _get_price_in_tokens(item)
         return jsonify(static_shop_items_data), 200
 
     return requestutils.execute_regular_request(get_static_shop_items_action)
@@ -49,7 +54,13 @@ def buy_static_shop_item():
 @app.route('/get_magic_shop_items', methods=['GET'])
 def get_magic_shop_items():
     def get_magic_shop_items_action(token):
-        items = magicshopsource.get_magic_shop_items()
+        items = magicshopsource.get_magic_shop_items() or []
+        for item in items:
+            try:
+                item['price_in_tokens'] = _get_price_in_tokens(item)
+            except Exception:
+                # The Discord bot reads the shop too, and must still get it when one entry has no valid rarity.
+                item['price_in_tokens'] = None
         return jsonify(items), 200
     return requestutils.execute_regular_request(get_magic_shop_items_action)
 
@@ -70,7 +81,12 @@ def buy_magic_shop_item_by_index():
     def buy_magic_shop_item_by_index_action(token):
         player_id = requestutils.extract_player_id(token)
         item_index = request.json['item_index']
-        result = magicshop.sell_item(player_id, item_index)
+        item_name = request.json.get('item_name')
+        variant = request.json.get('variant')
+        try:
+            result = magicshop.sell_item(player_id, item_index, item_name=item_name, variant=variant)
+        except Conflict as error:
+            return jsonify({'message': error.description}), 409
         if result:
             return jsonify({'sold_item_name': result}), 200
         return jsonify({'message': 'Item could not be sold.'}), 417
