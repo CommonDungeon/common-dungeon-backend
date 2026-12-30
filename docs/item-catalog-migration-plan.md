@@ -4,8 +4,8 @@ Drafted 2026-11-12. Updated 2026-11-16 with new shop rules (Q10), filtered item 
 (Q13) and the check of v2, and 2026-11-17 with commons in the static shop only (Q12). Implemented so far:
 `tools/check_items_json.py`, step 3 (backups, merged into `main` 2026-12-23), step 4 (Alembic, merged into `main`
 2026-11-17), step 5 (prod's volume), step 6 (DEV's Firebase prefix, merged into `main` 2026-12-23), step 7 (maintenance
-mode, merged into `main` 2026-12-23), step 8 (2026-12-23), step 9 (2026-12-23) and step 10 (2026-12-30). Step 2 is done
-too: the friend's v4 is accepted as a fixed copy (2026-12-23).
+mode, merged into `main` 2026-12-23), step 8 (2026-12-23), step 9 (2026-12-23), step 10 (2026-12-30) and step 11
+(2026-12-30). Step 2 is done too: the friend's v4 is accepted as a fixed copy (2026-12-23, changed once in step 11).
 
 ## How to use this plan
 
@@ -95,6 +95,14 @@ too: the friend's v4 is accepted as a fixed copy (2026-12-23).
   - `charactersprovider.map_player_object` turns the dicts into model objects.
 - **Shops:** `controller/magicshop.sell_item_general` and `controller/staticshop.sell_item` handle purchases.
   `/set_in_magic_shop` takes raw item objects from the bot.
+- **The random shop on the website** (`main` and prod since 2026-12-30, PR #36). Until then it was sold only in Discord.
+  - `/get_magic_shop_items` adds `price_in_tokens`, and `/buy_magic_shop_item_by_index` takes an optional `item_name` and
+    `variant`. If another item is at that index by now, it answers 409 and sells nothing.
+  - A sale writes the shop only if the item's quantity is limited. Writing it also sets `magic_shop_last_date`, from which
+    the bot calculates when to post the next shop: Thursday 00:00 and Sunday 12:00.
+  - The bot buys by index only, from the list in its Discord message. So a new shop has to come from the bot's
+    `$shop.generate.<levels>`, which posts a new message. After a bare `POST /generate_magic_shop`, the message would still
+    list the old items.
 - **SQLite:** see "SQLite" in CLAUDE.md. There is one pooled connection, and no Firebase or other network I/O may
   happen inside `database.session_scope()`. Each environment has its own SQLite file and, since step 6,
   its own Firebase prefix: `/dev`, `/test`, or the root for prod.
@@ -147,7 +155,7 @@ too: the friend's v4 is accepted as a fixed copy (2026-12-23).
 | 8 | `item` table, SQL catalog, importer, shop rules | 1, 4 | done 2026-12-23 on `new_item_data` |
 | 9 | Inventories, reserved items and the magic shop as references | 6, 8 | done 2026-12-23 on `new_item_data` |
 | 10 | Migration script | 9 | done 2026-12-30 on `new_item_data` |
-| 11 | Dry run on a fresh prod dump | 2, 10 | todo |
+| 11 | Dry run on a fresh prod dump | 2, 10 | done 2026-12-30 on `new_item_data` |
 | 12 | Rehearsal on the test app | 3, 7, 11 | todo |
 | 13 | Prod cutover | 3, 4, 5, 12 | todo |
 | 14 | Cleanup | 13, then ~2 weeks | todo |
@@ -407,8 +415,9 @@ Outcome:
   - Black Chromatic Rose stays major and in the random shop, unlike the other 4 roses.
 - **Also accepted by the user, 2026-12-23:** the bans on 56 of today's items that nobody owns (53 of them are in a shop
   today), Deck of Wonder's unban, and the 33 removed items. With that, every warning is accepted.
+- **Replaced 2026-12-30** by `2026-12-30_items_2026_v4_fixed.json`, which is the same without `Elemental Gem` (step 11).
 - **For later steps:**
-  - The next version has to start from the fixed copy. The importer makes its file the whole catalog, so a fix that
+  - The next version has to start from the newest fixed copy. The importer makes its file the whole catalog, so a fix that
     isn't in the file is undone by the next import.
   - Step 9: both shops also skip the inventory for any name with "potion", "scroll" or "ammunition" in it, whatever
     `consumable` says. That hits two lasting items: Alchemist's Potion Belt and Nether Scroll of Azumar. Every other
@@ -802,17 +811,38 @@ Outcome: done 2026-12-30 on `new_item_data`.
 
 **Done when:** the user accepts the report.
 
-Outcome:
+Outcome: done 2026-12-30 on `new_item_data`, accepted by the user.
+- **The files**, in `~/pCloudDrive/DnD/common_dnd/development/items_catalog_v2/`:
+  - the merge map: `2026-12-30_merge_map.json`, 69 entries, sha256
+    `dc1ab17adaa2b8a21bb411913274f9f103145555f46e251a002b501a21ffb883`. The report is next to it (`….report.txt`).
+  - the catalog: `2026-12-30_items_2026_v4_fixed.json`, 2,437 items, sha256
+    `39fb80b51f1f9288c079583967fc23a97d273e31ee9e38d7678604718c64fdb8`. The checker finds 0 errors and 10 warnings.
+- **The run:** on a dump downloaded from prod on 2026-12-30 at 16:09 UTC. All 1,068 entries read back right. 60 names go
+  through the merge map, and 5 change only in capitalization. The dump brought no new names.
+- **Decided by the user:** the one owned Elemental Gem gets its own row. The catalog's `Elemental Gem` was a banned group
+  entry, whose text ("Multiple variations of this item exist…") would have replaced the copy's description. Names are
+  unique, so the group entry left the catalog. The four specific gems stay. If a later catalog has a plain
+  `Elemental Gem` again, its import overwrites the player's description.
+- **Outside the catalog** are 9 rows, which no shop sells and `/get_all_items` doesn't list: Elemental Gem, the five of
+  step 10, and Simulacrum Reward, TestItem1 and TestItem2, which the user keeps.
+- **Rarity:** 18 entries of 10 items differ from their row and keep their own. 8 of those copies sell back for 4 uncommon
+  tokens while the item now costs 3, so each can gain its player 1 token, once.
+- **For step 13:** a magic shop that the old code generated can hold items the new catalog bans: 58 of the 632 it draws
+  from, and 2 of the 20 in this dump (Helm of the Scavenger, Bobbing Lily Pad). Nobody can buy those after the cutover.
+  Items that moved to the static shop can be in it too, at another price.
 
 ### 12. Rehearsal on the test app (you + Claude)
 
 1. Deploy `new_item_data` to test with `MAINTENANCE_MODE=1`. With the user's OK, first copy prod's paths that hold
    items into `/test`, for realistic data.
-2. Upload the catalog JSON and the merge map to `/data` on the machine (`fly ssh sftp shell`).
+2. Upload the catalog JSON and the merge map (step 11's Outcome names both) to `/data` on the machine
+   (`fly ssh sftp shell`).
 3. Run the importer and the migration with `--apply`, through `fly ssh console`.
 4. Unset maintenance mode. In the website and the bot, try:
    - viewing inventories, buying from both shops, selling, deleting
    - setting a holder, adding a dummy item, reserving, generating a new magic shop
+   - the random shop on the website: buying an item with variants, which 55 of its items have now, and buying from a page
+     that was loaded before a new shop was generated, which must sell nothing (409)
 5. From what worked, write step 13's exact list of commands, with timings.
 
 **Done when:** everything works, and the rollback below has been tried once.
@@ -825,9 +855,13 @@ Outcome:
 2. Stage `MAINTENANCE_MODE=1` (`fly secrets set --stage`), then deploy `new_item_data` to prod. Set
    `CURRENT_ENV = PROD` locally only for the deploy, then set it back to DEV.
 3. Take a fresh Firebase dump and a SQLite backup (step 3's endpoints), and keep both.
-4. Upload the catalog JSON and the merge map. Run the importer and the migration with `--apply`, then read the
-   verification. If the catalog is today's `all_items2`, the importer needs `--legacy-shops` (Q14).
-5. Unset maintenance mode. Smoke-test as in step 12, and watch `flyctl logs`.
+4. Upload the catalog JSON and the merge map (step 11's Outcome names both).
+   - Run the importer with `--apply`. If the catalog is today's `all_items2`, it needs `--legacy-shops` (Q14).
+   - Run the migration with `--live` but without `--apply`. "Items made outside the catalog" should list only step 11's 9
+     rows. Any other name is new since step 11, and may belong in the merge map.
+   - Run the migration with `--live --apply`, then read the verification.
+5. Unset maintenance mode. Right away, have an admin post a new magic shop with the bot's `$shop.generate.<levels>` in the
+   shop channel, because the old one can hold banned items (step 11). Smoke-test as in step 12, and watch `flyctl logs`.
 
 **Rollback:**
 1. Turn maintenance mode on.
