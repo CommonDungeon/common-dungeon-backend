@@ -33,6 +33,7 @@ Exit status: 0 when the import works, 1 when the table refuses an item, 2 on bad
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import json
 import os
@@ -181,8 +182,9 @@ def describe_raw(item) -> str:
     return repr(item.get("name")) if isinstance(item, dict) else f"<{type(item).__name__}>"
 
 
-def fetch_from_firebase(env: str) -> dict:
-    """Reads the catalog and the data that holds item copies. Only .get() calls; the app is deleted afterwards."""
+@contextlib.contextmanager
+def live_firebase():
+    """The root of the live Firebase database, for as long as the with block runs."""
     import firebase_admin
     from dotenv import load_dotenv
     from firebase_admin import db
@@ -199,17 +201,22 @@ def fetch_from_firebase(env: str) -> dict:
     finally:
         os.chdir(working_directory)
     try:
-        prefix = "/test" if env == "test" else ""
-        data = {"all_items2": db.reference("all_items2").get()}
-        player_data = {path: db.reference(f"{prefix}/{path}").get()
+        yield db.reference()
+    finally:
+        firebase_admin.delete_app(firebase_admin.get_app())
+
+
+def fetch_from_firebase(env: str) -> dict:
+    """Reads the catalog and the data that holds item copies. Only .get() calls."""
+    with live_firebase() as root:
+        data = {"all_items2": root.child("all_items2").get()}
+        player_data = {path: root.child(f"test/{path}" if env == "test" else path).get()
                        for path in ("players", "player_inventories", "magic_shop_items")}
         if env == "test":
             data["test"] = player_data
         else:
             data.update(player_data)
         return data
-    finally:
-        firebase_admin.delete_app(firebase_admin.get_app())
 
 
 def read_from_sqlite(path: str) -> list[dict]:
@@ -237,6 +244,13 @@ def index_by_name(entries) -> dict:
 
 
 # ---------------------------------------------------------------- import
+
+def check_item_table():
+    database_path = EnvironmentConfig.get_database_path()
+    # The file first, because connecting to a missing one would create it.
+    if not os.path.isfile(database_path) or not inspect(database.engine).has_table("item"):
+        raise InputError(f"{database_path} has no item table. Start the app once: its startup creates it")
+
 
 def keep_legacy_shops(items: list[dict]):
     """Marks today's catalog so that the new shop rules sell what the old ones did (plan Q14)."""
@@ -290,11 +304,8 @@ def main(argv=None) -> int:
     parser.add_argument("--apply", action="store_true", help="write the changes; without it nothing is written")
     args = parser.parse_args(argv)
 
-    database_path = EnvironmentConfig.get_database_path()
     try:
-        # Checked first, because connecting to a missing file would create it.
-        if not os.path.isfile(database_path) or not inspect(database.engine).has_table("item"):
-            raise InputError(f"{database_path} has no item table. Start the app once: its startup creates it")
+        check_item_table()
         dataset = load_dataset(args.catalog, env="prod")
         items = items_to_import(dataset)
     except InputError as exc:
@@ -302,7 +313,7 @@ def main(argv=None) -> int:
         return 2
 
     print(f"Catalog: {dataset.label} ({dataset.shape}, {len(items)} items)")
-    print(f"Database: {database_path} ({EnvironmentConfig.CURRENT_ENV.value})")
+    print(f"Database: {EnvironmentConfig.get_database_path()} ({EnvironmentConfig.CURRENT_ENV.value})")
     for note in dataset.notes:
         print(f"Note: {note}")
 

@@ -22,6 +22,8 @@ from util import charactersutils, tokenutils
 from util.utils import CHARACTER_TIER_RARE, CHARACTER_TIER_VERY_RARE, CHARACTER_TIER_LEGENDARY, RARE, VERY_RARE, LEGENDARY, TYPE_MAJOR, TYPE_MINOR
 import util.utils as utils
 
+DUMMY_ITEM_DESCRIPTION = "*dummy item has no description*"
+
 
 def update_character_status(player_id, character_name: str, status: str) -> bool:
     if not charactersutils.is_character_status_valid(status):
@@ -50,7 +52,7 @@ def add_dummy_item_to_inventory(player_id, item_name, item_rarity, item_rarity_l
         return False
     new_item = InventoryItem(
         name=item_name,
-        description="*dummy item has no description*",
+        description=DUMMY_ITEM_DESCRIPTION,
         price="*dummy item has no price in gold*",
         rarity=rarity,
         attunement=True,

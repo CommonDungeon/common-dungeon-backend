@@ -1,6 +1,6 @@
 """Scratch stand-ins for the app's two databases, so that tools and tests can run the app's own code.
 
-SQLite needs no imitation: use_scratch_database() gives the app a real database in a temporary folder.
+SQLite needs no imitation: scratch_database() gives the app a real database in a temporary folder.
 FakeRef stands in for Firebase. It holds data, so that what the code writes can be read back, which a mock
 wouldn't do.
 """
@@ -13,9 +13,8 @@ import copy
 import io
 import json
 import os
-import shutil
-import sys
 import tempfile
+from typing import Optional
 
 from config.environment import EnvironmentConfig
 
@@ -23,22 +22,42 @@ from config.environment import EnvironmentConfig
 # ---------------------------------------------------------------- SQLite
 
 def point_app_at(database_path):
-    """Make db.database build its engine on database_path. Call before importing it."""
-    if 'db.database' in sys.modules:
-        raise RuntimeError('db.database was imported before its path was set')
+    """Make the app use this database file from now on."""
     EnvironmentConfig.get_database_path = classmethod(lambda cls: database_path)
     from db import database
+    # If it was imported before, its engine is still the one for the previous file.
+    database.engine.dispose()
+    database.engine = database._build_engine()
+    database.SessionFactory.configure(bind=database.engine)
     return database
 
 
+@contextlib.contextmanager
+def scratch_database(contents: Optional[bytes] = None):
+    """The app uses a scratch database inside the with block, and its own one again afterwards.
+
+    It starts empty, or with these contents (database.backup_bytes()), migrated to the newest revision.
+    """
+    previous_path = EnvironmentConfig.get_database_path()
+    with tempfile.TemporaryDirectory() as directory:
+        scratch_path = os.path.join(directory, 'scratch.db')
+        if contents is not None:
+            with open(scratch_path, 'wb') as file:
+                file.write(contents)
+        database = point_app_at(scratch_path)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):  # it announces the migration, as if a real database had one
+                database.init_database()
+            yield
+        finally:
+            point_app_at(previous_path)
+
+
 def use_scratch_database():
-    """Give the app an empty database, migrated to the newest revision and deleted when the process ends.
-    Call before importing any app module that uses db.database."""
-    directory = tempfile.mkdtemp()
-    atexit.register(shutil.rmtree, directory, ignore_errors=True)
-    database = point_app_at(os.path.join(directory, 'scratch.db'))
-    with contextlib.redirect_stdout(io.StringIO()):  # it announces the migration, as if a real database had one
-        database.init_database()
+    """Give the app an empty scratch database until the process ends."""
+    until_exit = contextlib.ExitStack()
+    until_exit.enter_context(scratch_database())
+    atexit.register(until_exit.close)
 
 
 # ---------------------------------------------------------------- Firebase
@@ -68,7 +87,22 @@ class FakeRef:
         self.value = firebase_normalize(json.loads(json.dumps(value)))
 
     def update(self, value):
-        self.set({**(self.value or {}), **value})
+        """A key may be a path, such as 'players/1/reserved_items', as in a Firebase multi-path update."""
+        updated = self.get() or {}
+        for path, new_value in value.items():
+            *parents, key = path.split('/')
+            parent_value = updated
+            for parent in parents:
+                parent_value = parent_value.setdefault(parent, {})
+            parent_value[key] = new_value
+        self.set(updated)
+
+    def child(self, path):
+        """For reading: what is written to the child doesn't reach this reference."""
+        value = self.value
+        for key in path.split('/'):
+            value = (value or {}).get(key)
+        return FakeRef(value)
 
     def order_by_key(self):
         return self

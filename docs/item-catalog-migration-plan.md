@@ -4,8 +4,8 @@ Drafted 2026-11-12. Updated 2026-11-16 with new shop rules (Q10), filtered item 
 (Q13) and the check of v2, and 2026-11-17 with commons in the static shop only (Q12). Implemented so far:
 `tools/check_items_json.py`, step 3 (backups, merged into `main` 2026-12-23), step 4 (Alembic, merged into `main`
 2026-11-17), step 5 (prod's volume), step 6 (DEV's Firebase prefix, merged into `main` 2026-12-23), step 7 (maintenance
-mode, merged into `main` 2026-12-23), step 8 (2026-12-23) and step 9 (2026-12-23). Step 2 is done too: the friend's v4
-is accepted as a fixed copy (2026-12-23).
+mode, merged into `main` 2026-12-23), step 8 (2026-12-23), step 9 (2026-12-23) and step 10 (2026-12-30). Step 2 is done
+too: the friend's v4 is accepted as a fixed copy (2026-12-23).
 
 ## How to use this plan
 
@@ -118,7 +118,7 @@ is accepted as a fixed copy (2026-12-23).
 | Q1 | Does anything besides this backend read or write the Firebase items, inventories, reserved items or magic shop directly (website, Discord bot, Android app)? And what do the website and the bot use `/get_all_minor_items`, `/get_all_major_items` and `/get_all_static_shop_items` for? After Q10, minor and major no longer mean static and random shop. | Only you know | Partly, 2026-11-16: the website doesn't use `/get_all_minor_items` or `/get_all_major_items`. The bot's calls to them, and its own shop generation, are dead code: the magic shop is generated here (`/generate_magic_shop`). Both endpoints go in step 8. 2026-11-17: nothing besides this backend reads or writes those Firebase paths, so step 9 needs no changes in other clients. Which static-shop endpoint the website uses no longer matters: step 8 keeps both. 2026-12-23, by the user: the bot's `$staticshop.init` still calls `/get_all_minor_items`, and is meant to fail, because the static shop is no longer used in Discord. The endpoint stays removed, and the bot stays as it is. |
 | Q2 | Where do items live in SQLite? | A standalone `item` table. Items are flat and referenced by id, and the Element Tree is for hierarchical documents. The alternative is an Element Tree node type with an `item` payload table, like `rule`. | 2026-11-17, by the user: a standalone `item` table. The Element Tree is a separate thing. |
 | Q3 | When copies are merged by name, whose data wins? | Changed 2026-11-16, after the 2026-11-16 dump: the catalog row for the item's data (description, attunement, …), but each inventory entry keeps the `rarity` and `rarity_level` it was bought at, and refunds use them, as today. If refunds used the row's price instead, v2's minor/major changes would let 123 copies sell back for more than they cost: 111 uncommon copies bought for 3 tokens would refund 4, and 12 rare ones bought for 4 would refund 6. 31 others would refund less, for example 1 instead of 4. | 2026-11-16, by the user |
-| Q4 | How are names unique? | Ignoring capitalization. Near-duplicates (typos) are merged through a merge map reviewed in step 11. | 2026-11-17, by the user: accepted. |
+| Q4 | How are names unique? | Ignoring capitalization. Near-duplicates (typos) are merged through a merge map reviewed in step 11. | 2026-11-17, by the user: accepted. 2026-12-30, by the user: only the same item spelled differently, or a variant of a catalog item, is merged. An owned item that may be a different one keeps its name and its own row (step 10). |
 | Q5 | DEV and TEST share Firebase `/test` but not SQLite, so item ids would clash | Give DEV its own Firebase prefix, `/dev` (step 6). | 2026-11-17, by the user: accepted. |
 | Q6 | What happens to items players own that aren't in the catalog? | Same table, with `in_catalog = false`, never in the shops. Items removed from the catalog are kept the same way. | 2026-11-17, by the user: accepted. |
 | Q7 | Is the old inventory format still read after the cutover? | Read both formats until the cleanup (step 14), and write only references. | 2026-11-17, by the user: accepted. |
@@ -146,7 +146,7 @@ is accepted as a fixed copy (2026-12-23).
 | 7 | Maintenance mode | | done 2026-12-23 on `maintenance_mode`, merged into `main` the same day |
 | 8 | `item` table, SQL catalog, importer, shop rules | 1, 4 | done 2026-12-23 on `new_item_data` |
 | 9 | Inventories, reserved items and the magic shop as references | 6, 8 | done 2026-12-23 on `new_item_data` |
-| 10 | Migration script | 9 | todo |
+| 10 | Migration script | 9 | done 2026-12-30 on `new_item_data` |
 | 11 | Dry run on a fresh prod dump | 2, 10 | todo |
 | 12 | Rehearsal on the test app | 3, 7, 11 | todo |
 | 13 | Prod cutover | 3, 4, 5, 12 | todo |
@@ -416,7 +416,7 @@ Outcome:
   - Step 11: the draft merge map still fits this catalog, except for two entries. `Adamantine Armor` is in the catalog
     again, and `Admantine Plate` becomes `Adamantine Armor` with the variant `Adamantine Plate Armor`. `Crystal Blade
     (Rapier)` can become `Crystal Blade` with the variant `Crystal Rapier`. Armor of Necrotic Resistance (1 player) and
-    Fine Clothes of Mending (3 copies) still need the friend's answer.
+    Fine Clothes of Mending (3 copies) don't wait for the friend's answer any more: they keep their own rows (step 10).
 
 ### 3. SQLite backups (branch off `main`)
 
@@ -755,13 +755,47 @@ Outcome: done 2026-12-23 on `new_item_data`.
 
 **Done when:** a dry run on the 2026-11-16 dump verifies clean.
 
-Outcome:
+Outcome: done 2026-12-30 on `new_item_data`.
+- Dry runs with the accepted catalog verify clean on the 2026-11-16 data (1,059 entries; read from the 2026-11-17 backup,
+  which is identical) and on the 2026-12-29 dump (1,068 entries). `--apply` has run only in tests, against an in-memory
+  Firebase.
+- Unlike the plan above:
+  - `--catalog <file>` imports a catalog into a dry run's scratch database. Before `--apply`, `tools/import_items.py` does
+    that.
+  - `--apply` needs `--live`, maintenance mode, and `--env` to be `CURRENT_ENV`: item ids belong to one environment's
+    database.
+  - The update is verified on a copy in memory before it's sent, and on the live data after.
+  - The merge map wins over rows outside the catalog, so that a row made earlier for `Dagger +1` doesn't hide its
+    `+1 Weapon`. It may be a list, or an object with the list as `entries`, like the draft.
+- **Decided by the user, 2026-12-30:** an owned item that may not be the friend's item keeps its name and gets its own row
+  outside the catalog, because it may be a custom item. Its description, rarity and refund stay as they are, and no shop
+  sells it. These five get `"to": null`: Fine Clothes of Mending (3 copies) and Armor of Necrotic Resistance, which were
+  questions for the friend, and Barrier Tattoo, Unarmed Wraps +2 and Wraps of Unarmed Power +3, which the draft matched
+  only by their rarity.
+- Step 11: the draft merge map needs those five and the changes below for v4. With them, a dry run on the 2026-12-29 dump
+  verifies clean and renames 60 names. The rows outside the catalog are those five, Simulacrum Reward, TestItem1 and
+  TestItem2.
+
+  | From | To | Variant |
+  |---|---|---|
+  | Admantine Plate | Adamantine Armor | Adamantine Plate Armor |
+  | Crystal Blade (Rapier) | Crystal Blade | Crystal Rapier |
+  | Weapon of Warning (Dagger) | Weapon of Warning | Dagger of Warning |
+  | Rapier of Wounding (new) | Sword of Wounding | Rapier of Wounding |
+  | Scimitar +1 (new) | +1 Weapon | +1 Scimitar |
+  | Stirring Dragon's Wrath Hand Crossbow (new) | Stirring Dragon's Wrath Weapon | Stirring Dragon's Wrath Hand Crossbow |
+- Step 13: the website shows a copy's variant instead of its name, but the bot's inventory list in Discord prints only
+  the name (`get_inventory_item_row_string` in the bot's `util/itemutils.py`). `Greatsword +1` would read `+1 Weapon`
+  there, so the bot should show the variant before the cutover.
+- Step 12:
+  - Check that `fly ssh console` sees `MAINTENANCE_MODE`, or `--apply` refuses to run.
+  - No tool restores the Firebase paths in step 13's rollback yet: about 60 lists.
 
 ### 11. Dry run on a fresh prod dump
 
 - Get a fresh dump (`GET /download_all_data`) and run step 10's dry run with `--env prod`.
 - Go through the report with the user:
-  - the merge map: start from step 10's draft and the friend's answers, and add the names the fresh dump brings
+  - the merge map: start from step 10's draft with the changes in its Outcome, and add the names the fresh dump brings
   - dummy items worth keeping
   - copies whose rarity differs from their row
 - Save the merge map next to the catalog JSON and record its path under "Outcome".
@@ -832,6 +866,7 @@ Outcome:
   - the Firebase item code: `init_in_firebase` and `mix_all_items_and_all_items_2` in `source/itemssource.py`, and the
     item helpers that `run_add_fields.py` uses
   - `tools/check_items_json.py`
+  - `tools/migrate_items_to_sql.py` and its tests
 - Update CLAUDE.md and README, and mark this plan done.
 
 Outcome:
