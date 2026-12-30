@@ -5,6 +5,7 @@ import re
 from controller import characters
 from provider import magicshopprovider, itemsprovider
 from typing import Optional
+from werkzeug.exceptions import Conflict
 import random
 
 from util import itemutils
@@ -128,10 +129,11 @@ def get_current_shop_string() -> str:
     return final_string
 
 
-def sell_item(player_id, item_index) -> str:
+def sell_item(player_id, item_index, item_name: str = None, variant: str = None) -> str:
     items: list[ShopItem] = magicshopprovider.get_magic_shop_items()
+    if item_name is not None and any(item.index == item_index and item.name != item_name for item in items):
+        raise Conflict(f'The magic shop has changed. {item_name} is no longer at index {item_index}.')
     sold_item_name = ''
-    sold = False
     for item in items:
         if item.index == item_index and item.sold is False:
             if item.banned:
@@ -143,11 +145,15 @@ def sell_item(player_id, item_index) -> str:
                     raise Exception("Item already sold.")
                 if quantity == 0:
                     item.sold = True
-            sold = sell_item_general(player_id, item)
-            if sold:
+            # A copy, so that the variant isn't set on the shop's entry.
+            inventory_item = copy.deepcopy(item)
+            inventory_item.variant = variant
+            if sell_item_general(player_id, inventory_item):
                 sold_item_name = item.name
-    if sold:
-        magicshopprovider.set_in_magic_shop(items)
+                # Writing the shop also updates its last date, from which the bot calculates when to post the next
+                # shop, and it can undo a regeneration that happened during the sale.
+                if item.quantity != infinite_quantity:
+                    magicshopprovider.set_in_magic_shop(items)
     return sold_item_name
 
 

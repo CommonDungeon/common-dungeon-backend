@@ -874,7 +874,8 @@ Buy item from static shop.
 Get current magic shop items.
 
 - **Auth Required**: Regular
-- **Success Response** (200): Array of magic shop items
+- **Success Response** (200): Array of magic shop items with `price_in_tokens` calculated, or `[]` if no shop was ever
+  generated. `price_in_tokens` is `null` for an item whose rarity has no token price.
 
 ---
 
@@ -905,16 +906,25 @@ Buy magic shop item at the given index for the caller.
 - **Request Body**:
 ```json
 {
-  "item_index": 0
+  "item_index": 1,
+  "item_name": "name",
+  "variant": "variant_id"
 }
 ```
+  - `item_index` (required, int): The item's `index` in `GET /get_magic_shop_items`.
+  - `item_name` (optional, string): The name of the item the player saw at `item_index`. If another item is there now,
+    because the shop was regenerated, nothing is sold.
+  - `variant` (optional, string): Stored on the item in the player's inventory. Without it, the item is sold without a
+    variant, even if it has `variants`.
 - **Success Response** (200):
 ```json
 {
   "sold_item_name": "name"
 }
 ```
-- **Error Response**: 417 - Item could not be sold
+- **Error Responses**:
+  - 409: The item at `item_index` isn't `item_name`
+  - 417: Item could not be sold
 
 ---
 
