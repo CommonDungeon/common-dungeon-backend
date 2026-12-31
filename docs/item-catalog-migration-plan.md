@@ -798,7 +798,14 @@ Outcome: done 2026-12-30 on `new_item_data`.
   there, so the bot should show the variant before the cutover.
 - Step 12:
   - Check that `fly ssh console` sees `MAINTENANCE_MODE`, or `--apply` refuses to run.
-  - No tool restores the Firebase paths in step 13's rollback yet: about 60 lists.
+  - Try step 13's rollback, with the script's `--restore`.
+- **The restore**, added 2026-12-30: `--restore <dump>` puts the inventories, reserved items and magic shop back exactly
+  as they are in the dump from before the migration, for step 13's rollback. In memory, with the 2026-12-29 dump and
+  step 11's files, migrating and then restoring gives back exactly the original data (60 lists).
+  - It needs only the dump. The item table and the merge map are for its report, which lists per player what changed
+    since the dump. Without the merge map, the 60 renamed names show up there as changes.
+  - It refuses a dump that holds references. The new code writes some whenever it runs outside maintenance mode, so the
+    dump has to be from before that.
 
 ### 11. Dry run on a fresh prod dump
 
@@ -837,7 +844,8 @@ Outcome: done 2026-12-30 on `new_item_data`, accepted by the user.
    items into `/test`, for realistic data.
 2. Upload the catalog JSON and the merge map (step 11's Outcome names both) to `/data` on the machine
    (`fly ssh sftp shell`).
-3. Run the importer and the migration with `--apply`, through `fly ssh console`.
+3. Take a Firebase dump, which the rollback restores from. Then run the importer and the migration with `--apply`, through
+   `fly ssh console`.
 4. Unset maintenance mode. In the website and the bot, try:
    - viewing inventories, buying from both shops, selling, deleting
    - setting a holder, adding a dummy item, reserving, generating a new magic shop
@@ -854,7 +862,8 @@ Outcome:
 1. Announce the downtime.
 2. Stage `MAINTENANCE_MODE=1` (`fly secrets set --stage`), then deploy `new_item_data` to prod. Set
    `CURRENT_ENV = PROD` locally only for the deploy, then set it back to DEV.
-3. Take a fresh Firebase dump and a SQLite backup (step 3's endpoints), and keep both.
+3. Take a fresh Firebase dump and a SQLite backup (step 3's endpoints), and keep both. The rollback restores from this
+   dump, so it has to be from after maintenance mode went on and before the migration.
 4. Upload the catalog JSON and the merge map (step 11's Outcome names both).
    - Run the importer with `--apply`. If the catalog is today's `all_items2`, it needs `--legacy-shops` (Q14).
    - Run the migration with `--live` but without `--apply`. "Items made outside the catalog" should list only step 11's 9
@@ -864,8 +873,25 @@ Outcome:
    shop channel, because the old one can hold banned items (step 11). Smoke-test as in step 12, and watch `flyctl logs`.
 
 **Rollback:**
-1. Turn maintenance mode on.
-2. Restore only these paths from the dump: `player_inventories`, `players/*/reserved_items` and `magic_shop_items`.
+1. Turn maintenance mode on: `flyctl secrets set MAINTENANCE_MODE=1 -a common-dnd-backend`.
+2. Restore `player_inventories`, `players/*/reserved_items` and `magic_shop_items` from the Firebase dump that the cutover
+   took in its step 3. Upload the dump to `/data` on the machine (`flyctl ssh sftp shell -a common-dnd-backend`), where
+   the merge map is since the cutover. Then, on the machine (`flyctl ssh console -a common-dnd-backend`), do a dry run,
+   read its report, and apply it:
+
+   ```
+   cd /app
+   python tools/migrate_items_to_sql.py --env prod --live --restore /data/<dump>.json \
+       --merge-map /data/2026-12-30_merge_map.json | tee /data/restore_report.txt
+   python tools/migrate_items_to_sql.py --env prod --live --restore /data/<dump>.json \
+       --merge-map /data/2026-12-30_merge_map.json --apply
+   ```
+
+   - Keep the report. Purchases, sales and other inventory changes since the dump are lost, while the tokens spent or
+     refunded stay. It lists per player the entries that disappear, come back or change quantity, for an admin to correct
+     by hand after the rollback. A second run no longer shows them.
+   - Do this before the downgrade below, which deletes the item names that the report uses.
+   - A player deleted since the dump, or whose id was changed, isn't brought back. The report lists them.
 3. Back up the SQLite database, then downgrade it to `ae9ab685406f`, the newest revision the old code has. Without the
    downgrade, the old code stops at startup with "Can't locate revision identified by 'b08bca9f38c2'". Only the new
    image can run it, so do it on the machine before the redeploy (`flyctl ssh console -a common-dnd-backend`):
@@ -882,12 +908,15 @@ Outcome:
 4. Redeploy the previous image right away (`flyctl releases`, then `flyctl deploy --image …`). If the new image starts
    again before that, it upgrades the database again, with an empty `item` table, and step 3 has to be repeated. Fly can
    cause that by itself: it stops an idle machine and starts it at the next request (`auto_stop_machines`).
+5. Turn maintenance mode off: `flyctl secrets unset MAINTENANCE_MODE -a common-dnd-backend`.
+6. Have an admin run the bot's `$shop.repost` in the shop channel. The Discord message may list a newer shop than the
+   restored one, and the bot buys by index only.
 
 `all_items2` stays untouched until step 14, so the old code has its catalog again after a rollback. The `item` rows are
 gone then, except in the backup: the next cutover makes them again with the importer and the migration.
 
-Steps 3 and 4 were tried on a scratch database on 2026-12-23, with the code of `aea3a36` as the old image, but not yet on
-Fly. Step 12 does that.
+Step 2 was tried in memory on 2026-12-30 (step 10's Outcome), and steps 3 and 4 on a scratch database on 2026-12-23, with
+the code of `aea3a36` as the old image. None of them has run on Fly yet. Step 12 does that.
 
 Outcome:
 

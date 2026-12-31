@@ -15,6 +15,7 @@ from db.tables import Item
 from source import itemtablesource
 from tests import catalog_item, fill_item_table
 from tools import migrate_items_to_sql
+from tools.import_items import InputError
 from tools.scratch import FakeRef
 
 PLAYER = '100000000000000001'
@@ -67,6 +68,7 @@ class MigrationTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.update_file = os.path.join(directory.name, 'update.json')
         self.input_file = os.path.join(directory.name, 'input.json')
+        self.dump_file = os.path.join(directory.name, 'dump.json')
         self.output = io.StringIO()
 
     def run_quietly(self, function, *args):
@@ -82,10 +84,11 @@ class MigrationTest(unittest.TestCase):
         with open(self.update_file, encoding='utf-8') as file:
             return json.load(file)
 
-    def write_input(self, data) -> str:
-        with open(self.input_file, 'w', encoding='utf-8') as file:
+    def write_input(self, data, path: str = None) -> str:
+        path = path or self.input_file
+        with open(path, 'w', encoding='utf-8') as file:
             json.dump(data, file)
-        return self.input_file
+        return path
 
 
 class ConversionTest(MigrationTest):
@@ -201,6 +204,18 @@ class CommandTest(MigrationTest):
     def apply(self, env='prod') -> int:
         return self.main('--env', env, '--live', '--apply', '--merge-map', self.write_input({'entries': MERGE_MAP}))
 
+    def restore(self, dump: dict, *args, env='prod') -> int:
+        return self.main('--env', env, '--live', '--restore', self.write_input(dump, self.dump_file),
+                         '--merge-map', self.write_input({'entries': MERGE_MAP}), *args)
+
+    def migrated_dump(self, *inventory: dict, **fields) -> dict:
+        """Fills Firebase with this data and migrates it. Returns the dump from before the migration."""
+        self.firebase.set(environment_data(*inventory, **fields))
+        dump = self.firebase.get()
+        self.assertEqual(self.apply(), 0)
+        self.output = io.StringIO()
+        return dump
+
     def test_a_dry_run_writes_only_its_update_file(self):
         before = self.firebase.get()
         self.assertEqual(self.main('--env', 'prod', '--live'), 0)
@@ -246,6 +261,148 @@ class CommandTest(MigrationTest):
             for args in (('--dump', self.input_file), ('--live', '--catalog', self.input_file)):
                 with self.subTest(args), self.assertRaises(SystemExit):
                     self.main('--env', 'prod', '--apply', *args)
+        send.assert_not_called()
+
+    def test_restore_gives_back_exactly_the_data_from_before_the_migration(self):
+        dump = self.migrated_dump(
+            players={
+                PLAYER: {'name': 'Tester', 'rare_tokens': 3, 'reserved_items': [None, catalog_item('Cloak')]},
+                OTHER_PLAYER: {'name': 'Other tester', 'rare_tokens': 1},
+            },
+            player_inventories={
+                PLAYER: [whole_copy('SUN blade', current_holder='Bob'), whole_copy('greatsword +1', 2, quantity=2)],
+                OTHER_PLAYER: [None, dummy_copy('Homemade Ring')],
+            },
+            player_characters={PLAYER: [{'character_name': 'Bob'}]},
+            magic_shop_items=[{**whole_copy('Relic', rarity='legendary'), 'quantity': -1, 'sold': False}],
+        )
+        migrated = self.firebase.get()
+        self.assertNotEqual(migrated, dump)
+        self.assertEqual(self.restore(dump), 0)
+        self.assertEqual(self.firebase.get(), migrated)  # a dry run
+        with patch.object(self.firebase, 'update', wraps=self.firebase.update) as send:
+            self.assertEqual(self.restore(dump, '--apply'), 0)
+            send.assert_called_once_with(self.update())
+            self.assertEqual(self.firebase.get(), dump)
+            self.assertEqual(self.restore(dump, '--apply'), 0)
+            send.assert_called_once()
+        self.assertEqual(self.update(), {})
+        # The other names and the format aren't changes that an admin has to correct.
+        self.assertEqual(self.output.getvalue().count('Players whose items changed since the dump: 0'), 3)
+
+    def test_restore_removes_the_lists_that_the_dump_does_not_have(self):
+        dump = self.migrated_dump()
+        cloak = {'item_id': item_id('Cloak'), 'rarity': 'uncommon', 'rarity_level': 'minor'}
+        in_inventory = {**cloak, 'quantity': 1, 'index': 1, 'sellable': True}
+        self.firebase.update({
+            'players/3': {'name': 'New player', 'rare_tokens': 2, 'reserved_items': [cloak]},
+            'player_inventories/3': [in_inventory],
+            INVENTORY: [in_inventory],
+            f'players/{PLAYER}/reserved_items': [cloak],
+            'magic_shop_items': [{**in_inventory, 'sold': False}],
+        })
+        self.assertEqual(self.restore(dump, '--apply'), 0)
+        self.assertEqual(self.update(), dict.fromkeys((
+            'player_inventories/3', INVENTORY, f'players/{PLAYER}/reserved_items', 'players/3/reserved_items',
+            'magic_shop_items')))
+        self.assertEqual(self.firebase.get(), {
+            'players': {**dump['players'], '3': {'name': 'New player', 'rare_tokens': 2}}})
+
+    def test_restore_does_not_bring_back_a_player_who_is_gone(self):
+        dump = self.migrated_dump(
+            players={PLAYER: {'name': 'Tester', 'reserved_items': [catalog_item('Cloak')]},
+                     OTHER_PLAYER: {'name': 'Other tester'}},
+            player_inventories={PLAYER: [whole_copy('Cloak')], OTHER_PLAYER: [whole_copy('Cloak')]},
+        )
+        for left_behind in (None, self.firebase.get()['player_inventories'][PLAYER]):
+            with self.subTest(left_behind=left_behind):
+                self.firebase.update({f'players/{PLAYER}': None, INVENTORY: left_behind})
+                self.assertEqual(self.restore(dump, '--apply'), 0)
+                self.assertEqual(self.firebase.get(), {
+                    'players': {OTHER_PLAYER: {'name': 'Other tester'}},
+                    'player_inventories': {OTHER_PLAYER: dump['player_inventories'][OTHER_PLAYER]},
+                })
+                self.assertIn(f'Tester ({PLAYER}): 1 inventory entries, 1 reserved items', self.output.getvalue())
+
+    def test_restore_reports_the_changes_since_the_dump_and_leaves_the_tokens(self):
+        dump = self.migrated_dump(
+            whole_copy('Cloak'), whole_copy('Greatsword +1', 2, quantity=2), whole_copy('Relic', 3, sellable=False))
+        cloak, greatsword, relic = self.firebase.get()['player_inventories'][PLAYER]
+        self.firebase.update({
+            f'players/{PLAYER}/rare_tokens': 7,
+            f'players/{PLAYER}/reserved_items': [{key: cloak[key] for key in ('item_id', 'rarity', 'rarity_level')}],
+            INVENTORY: [
+                {**greatsword, 'quantity': 3, 'index': 1},
+                {**relic, 'index': 2},
+                {**cloak, 'item_id': item_id('Sun Blade'), 'index': 3},
+                # The same item, bought at another rarity.
+                {**cloak, 'rarity': 'uncommon', 'index': 4},
+            ],
+        })
+        self.assertEqual(self.restore(dump, '--apply'), 0)
+        output = self.output.getvalue()
+        self.assertEqual(output.count('  - '), 5)
+        self.assertIn(f"""Tester ({PLAYER}) (5)
+  - disappears: Sun Blade (rare major), quantity 1
+  - disappears: Cloak (uncommon major), quantity 1
+  - comes back: Cloak (rare major), quantity 1
+  - quantity 3 -> 2: Greatsword +1 (rare major)
+  - reserved item disappears: Cloak (rare major), quantity 1
+""", output)
+        self.assertEqual(self.firebase.get(), {
+            **dump, 'players': {**dump['players'], PLAYER: {'name': 'Tester', 'rare_tokens': 7}}})
+
+    def test_restore_brings_back_a_list_that_became_empty(self):
+        dump = self.migrated_dump(whole_copy('Cloak'))
+        self.firebase.update({INVENTORY: None})  # the only inventory, so Firebase drops player_inventories too
+        self.assertEqual(self.restore(dump, '--apply'), 0)
+        self.assertEqual(self.firebase.get(), dump)
+        self.assertIn('comes back: Cloak (rare major), quantity 1', self.output.getvalue())
+
+    def test_restore_works_without_the_item_table(self):
+        dump = self.migrated_dump(whole_copy('Cloak'))
+        with patch.object(migrate_items_to_sql, 'check_item_table', side_effect=InputError('it has no item table')):
+            self.assertEqual(self.restore(dump, '--apply'), 0)
+        self.assertEqual(self.firebase.get(), dump)
+        self.assertIn(f'disappears: item #{item_id("Cloak")} (rare major)', self.output.getvalue())
+
+    def test_restore_compares_a_later_dump_in_a_dry_run(self):
+        dump = self.migrated_dump(whole_copy('Cloak'))
+        later_dump = self.write_input({'test': self.firebase.get()})
+        self.assertEqual(self.main('--env', 'test', '--dump', later_dump,
+                                   '--restore', self.write_input({'test': dump}, self.dump_file)), 0)
+        self.assertEqual(self.update(), {INVENTORY: dump['player_inventories'][PLAYER]})
+
+    def test_restore_refuses_a_dump_with_references_or_without_players(self):
+        reference = {'item_id': item_id('Cloak'), 'rarity': 'uncommon', 'rarity_level': 'minor'}
+        with patch.object(self.firebase, 'update') as send:
+            for dump in (
+                environment_data(whole_copy('Cloak'), {**reference, 'quantity': 1, 'index': 2}),
+                environment_data(whole_copy('Cloak'), magic_shop_items=[{**reference, 'quantity': -1, 'index': 1}]),
+                environment_data(players={PLAYER: {'name': 'Tester', 'reserved_items': [reference]}}),
+                {'test': environment_data(whole_copy('Cloak'))},
+            ):
+                with self.subTest(dump):
+                    self.output = io.StringIO()
+                    self.assertEqual(self.restore(dump, '--apply'), 2)
+                    self.assertIn('error: The dump to restore from', self.output.getvalue())
+        send.assert_not_called()
+
+    def test_restore_reports_live_data_that_does_not_read_back_right(self):
+        dump = self.migrated_dump(whole_copy('Cloak'))
+        with patch.object(self.firebase, 'update'):  # says it worked, and changes nothing
+            self.assertEqual(self.restore(dump, '--apply'), 1)
+        self.assertIn(f"read back right (1)\n  - {INVENTORY}\n", self.output.getvalue())
+
+    def test_restore_with_apply_refuses_what_the_migration_refuses(self):
+        dump = self.migrated_dump(whole_copy('Cloak'))
+        with patch.object(self.firebase, 'update') as send:
+            self.assertEqual(self.restore({'test': dump}, '--apply', env='test'), 2)
+            with patch.dict(os.environ, MAINTENANCE_MODE=''):
+                self.assertEqual(self.restore(dump, '--apply'), 2)
+            for args in (('--dump', self.dump_file, '--apply'), ('--live', '--catalog', self.input_file)):
+                with self.subTest(args), self.assertRaises(SystemExit):
+                    self.main('--env', 'prod', '--restore', self.dump_file, *args)
         send.assert_not_called()
 
 
