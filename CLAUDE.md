@@ -21,7 +21,7 @@ authlib requests pcloud Flask-Limiter[redis] SQLAlchemy alembic
 - Deploy: `fly deploy`. `fly.toml` has both **test** (`common-dnd-backend-test`, `fra`) and **prod** (`common-dnd-backend`, `ams`) configs in the same file — comments toggle which one is active. Always pair the active `fly.toml` block with the matching `EnvironmentConfig.CURRENT_ENV` (see below) before deploying.
 - On Fly the env vars come from Fly secrets, not `.env`, which `.dockerignore` keeps out of the image. An app deployed without them starts with none of its settings, so check `fly secrets list -a <app>` before deploying. Prod needs every key in `.env` except `OPEN_API_KEY` (read by no code); test can also do without `REDIS_URI` (prod only), and needs `PCLOUD_ACCESS_TOKEN` only for `POST /upload_backup`. `fly secrets import --stage -a <app>` reads `NAME=VALUE` lines from stdin and applies them at the next deploy. A new variable goes into `.env` and into both apps (`fly secrets set`).
 - One-off scripts: `python run_add_fields.py`, `python examples.py`. They import from the package and reuse `firebase.init_firebase` / `sources.init_sources` — do not run them against prod casually.
-  - `run_add_fields.py` edits the old item catalog, Firebase `all_items2`, whatever `CURRENT_ENV` is. This code no longer reads it, but prod's deployed code does until step 13 of `docs/item-catalog-migration-plan.md`.
+  - `run_add_fields.py` edits the old item catalog, Firebase `all_items2`, whatever `CURRENT_ENV` is. The app no longer reads it, but a rollback of the item migration needs it until step 14 of `docs/item-catalog-migration-plan.md`.
 
 ## Environment switching
 

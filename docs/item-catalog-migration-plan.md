@@ -158,7 +158,7 @@ changed once in step 11).
 | 10 | Migration script | 9 | done 2026-12-30 on `new_item_data` |
 | 11 | Dry run on a fresh prod dump | 2, 10 | done 2026-12-30 on `new_item_data` |
 | 12 | Rehearsal on the test app | 3, 7, 11 | done 2026-12-31 on `new_item_data` |
-| 13 | Prod cutover | 3, 4, 5, 12 | todo |
+| 13 | Prod cutover | 3, 4, 5, 12 | done 2026-12-31 on `new_item_data` |
 | 14 | Cleanup | 13, then ~2 weeks | todo |
 
 Steps 3 to 7 don't depend on each other: run them in any order, alongside step 8.
@@ -1040,7 +1040,20 @@ If the catalog were today's `all_items2` instead, the importer would need `--leg
 `all_items2` stays untouched until step 14, so the old code has its catalog again after a rollback. The `item` rows are
 gone then, except in the backup: the next cutover makes them again with the importer and the migration.
 
-Outcome:
+Outcome: done 2026-12-31 with the code of `f4e7bd8`. Prod runs it since v93, and since v94 with maintenance mode off. The
+app was in maintenance mode for about 6 minutes, from 12:57 to 13:03 UTC.
+- **Import and migration:** 2,437 items created, and 1,068 entries in 60 lists converted. The 9 rows outside the catalog
+  are step 11's, and there were no new names. Every entry of the live data read back right. The report differed from
+  step 11's only by the magic shop, which had changed since.
+- **Smoke test**, by the user: works. A new Mithral Chain Shirt made its own entry next to an older Mithral Armor, as
+  intended: the variant and the rarity differ, and the old copy refunds 1 uncommon token, the new one 4.
+- **No new magic shop was posted** (decided by the user), so that players could still buy from the old one. Of its 20
+  items, Mirror of Reflected Pasts is banned now and can't be bought, and Quaal's Feather Token, Bird became a
+  consumable, so a purchase isn't added to the inventory. The bot posts the next shop on Sunday, 2027-01-03.
+- **For a rollback:** the image before the cutover is v92's,
+  `registry.fly.io/common-dnd-backend:deployment-01MB3SNQB8ETSXT0P76X82JS38`. The dump and the SQLite backup from before
+  the migration are in `~/common-dnd-cutover`, and the dump is also `/data/before_migration_firebase.json` on the machine.
+- **Still to do:** point 11, the merge into `main`.
 
 ### 14. Cleanup (after about 2 weeks without problems)
 
