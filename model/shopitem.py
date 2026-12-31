@@ -6,7 +6,8 @@ from typing import Optional
 class ShopItem(InventoryItem):
     def __init__(self, name: str, description: str, price: str, rarity: Rarity, attunement: bool, consumable: bool,
                  official: bool, banned: bool, always_available: bool, quantity: int, index: int, sold: bool,
-                 sellable: bool, variants: Optional[list[str]] = None, variant: Optional[str] = None):
+                 sellable: bool, variants: Optional[list[str]] = None, variant: Optional[str] = None,
+                 item_id: Optional[int] = None):
         super().__init__(
             name=name,
             description=description,
@@ -21,6 +22,7 @@ class ShopItem(InventoryItem):
             index=index,
             sellable=sellable,
             variants=variants,
-            variant=variant
+            variant=variant,
+            item_id=item_id
         )
         self.sold: bool = sold

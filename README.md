@@ -177,7 +177,11 @@ Get a specific player's data.
   - `player_id` (required): Player ID
   - `include_inventory` (optional): `"true"` or `"false"` (default: `"false"`)
   - `include_characters` (optional): `"true"` or `"false"` (default: `"false"`)
-- **Success Response** (200): Player object with optional inventory/characters
+- **Success Response** (200): Player object with optional inventory/characters. The entries of `inventory` and
+  `reserved_items` are item objects as in `GET /get_all_items`, with these differences:
+  - `item_id` instead of `id`. A copy that is still stored in the old format has none.
+  - `rarity` and `rarity_level` are the ones the copy was bought or reserved at. They set the price and the refund.
+  - Inventory entries also have `quantity`, `index` and `sellable`, and `variant` and `current_holder` when set.
 - **Error Response**: 417 - Player not found
 
 ---
@@ -340,9 +344,12 @@ Bulk update multiple players.
 - **Request Body**:
 ```json
 {
-  "players_data": [...]
+  "players_data": {...}
 }
 ```
+  - `players_data`: Player objects by player ID, as `GET /get_player` returns them. In `inventory` and `reserved_items`
+    only the reference to the item is stored: an entry without `item_id` is matched to an item by name, ignoring
+    capitalization, and if none has that name, a new item is added outside the catalog.
 - **Success Response** (200):
 ```json
 {
@@ -685,7 +692,8 @@ Calculate sessions required to advance from the given current levels to the next
 ### Inventory & Items
 
 #### `POST /add_to_inventory`
-Add item to player inventory (manual admin operation).
+Add item to player inventory (manual admin operation). If an item has this name, ignoring capitalization, the entry
+refers to it. Otherwise a new item is added outside the catalog. Either way the entry keeps the given rarity.
 
 - **Auth Required**: Moderator
 - **Request Body**:
@@ -710,7 +718,7 @@ Add item to player inventory (manual admin operation).
 ---
 
 #### `POST /sell_item_from_inventory`
-Sell/refund item from player inventory.
+Sell/refund item from player inventory. The refund depends on the rarity the item was bought at.
 
 - **Auth Required**: Regular
 - **Request Body**:
@@ -795,51 +803,67 @@ Sell item by rarity (moderator operation).
 ---
 
 #### `GET /get_all_items`
-Get all items in system.
+Get the items of the catalog, sorted by name. Without parameters it returns all of them, banned ones included.
 
 - **Auth Required**: Regular
+- **Query Parameters** (all optional; an item has to match every one that is sent):
+  - `banned`: `true` or `false`
+  - `always_available`: `true` or `false`
+  - `attunement`: `true` or `false`
+  - `consumable`: `true` or `false`
+  - `official`: `true` or `false`
+  - `rarity`: One or more of `common`, `uncommon`, `rare`, `very rare`, `legendary` and `artifact`, separated by commas
+  - `rarity_level`: `minor`, `major` or both, separated by a comma
+- **Example**: `/get_all_items?banned=false&rarity=rare,very rare`
 - **Success Response** (200): Array of item objects
-
----
-
-#### `GET /get_all_minor_items`
-Get all minor rarity items.
-
-- **Auth Required**: Regular
-- **Success Response** (200): Array of minor items
-
----
-
-#### `GET /get_all_major_items`
-Get all major rarity items.
-
-- **Auth Required**: Regular
-- **Success Response** (200): Array of major items
+```json
+[
+  {
+    "id": 12,
+    "name": "+1 Armor",
+    "description": "You have a +1 bonus to AC while wearing this armor.",
+    "price": "1500 gp",
+    "rarity": "rare",
+    "rarity_level": "major",
+    "attunement": false,
+    "consumable": false,
+    "official": true,
+    "banned": false,
+    "always_available": true,
+    "variants": ["Breastplate Armor +1", "Chain Mail Armor +1"]
+  }
+]
+```
+  Only items that have variants have the `variants` field. A banned item can have another rarity, such as `varies`, and an
+  empty `rarity_level`.
+- **Error Response**: 400 - Unknown parameter, or a value that isn't one of the above
 
 ---
 
 #### `GET /get_all_static_shop_items`
-Get all static shop items.
+Get all static shop items, without their token prices. See [Shops](#shops) for which items those are.
 
 - **Auth Required**: Regular
-- **Success Response** (200): Array of static shop items
-
----
-
-#### `POST /invalidate_items_cache`
-Invalidate cached item data so the next request reloads from Firebase.
-
-- **Auth Required**: Admin
-- **Success Response** (200):
-```json
-{
-  "message": "Items cache invalidated."
-}
-```
+- **Success Response** (200): Array of item objects, as in `GET /get_all_items`
 
 ---
 
 ### Shops
+
+Which shop sells an item depends on its `always_available` and `banned` fields:
+
+| Item | Static shop | Magic shop |
+|------|-------------|------------|
+| `always_available`, not banned | always sold | never |
+| not `always_available`, not banned | never | can be drawn |
+| `banned` | never | never |
+
+- Every common item that isn't banned is `always_available`, so the magic shop never holds a common.
+- `rarity` and `rarity_level` set the token price. They don't decide which shop sells the item.
+- A new magic shop has 20 items: one of each character's tier (levels 1-4 uncommon, 5-9 rare, 10-14 very rare, 15-20
+  legendary), then random ones from uncommon up to the highest of those tiers.
+
+---
 
 #### `GET /static_shop_items`
 Get static shop items with token prices.
@@ -866,7 +890,9 @@ Buy item from static shop.
   "message": "item_name bought successfully."
 }
 ```
-- **Error Response**: 417 - Item could not be sold
+- **Error Responses**:
+  - 404: The static shop doesn't sell an item with this name
+  - 417: Item could not be sold
 
 ---
 
@@ -874,8 +900,10 @@ Buy item from static shop.
 Get current magic shop items.
 
 - **Auth Required**: Regular
-- **Success Response** (200): Array of magic shop items with `price_in_tokens` calculated, or `[]` if no shop was ever
-  generated. `price_in_tokens` is `null` for an item whose rarity has no token price.
+- **Success Response** (200): Array of item objects as in `GET /get_all_items`, or `[]` if no shop was ever generated.
+  They have `item_id` instead of `id`, and also `index`, `quantity` (`-1` is unlimited), `sold`, `sellable` and
+  `price_in_tokens`. `rarity` and `rarity_level` are the ones the shop was generated with. `price_in_tokens` is
+  calculated from them, and is `null` if they have no token price.
 
 ---
 
@@ -951,6 +979,9 @@ Update magic shop items.
   "items": [...]
 }
 ```
+  - `items`: Entries with `index`, `quantity`, `sold`, `sellable`, and either `item_id` or a whole item object. A whole
+    item is matched by name, as in `POST /update_in_players`. `rarity` and `rarity_level` set the price; with `item_id`
+    they can be left out, and the item's own count.
 - **Success Response** (200):
 ```json
 {
