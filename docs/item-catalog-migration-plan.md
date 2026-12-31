@@ -4,8 +4,9 @@ Drafted 2026-11-12. Updated 2026-11-16 with new shop rules (Q10), filtered item 
 (Q13) and the check of v2, and 2026-11-17 with commons in the static shop only (Q12). Implemented so far:
 `tools/check_items_json.py`, step 3 (backups, merged into `main` 2026-12-23), step 4 (Alembic, merged into `main`
 2026-11-17), step 5 (prod's volume), step 6 (DEV's Firebase prefix, merged into `main` 2026-12-23), step 7 (maintenance
-mode, merged into `main` 2026-12-23), step 8 (2026-12-23), step 9 (2026-12-23), step 10 (2026-12-30) and step 11
-(2026-12-30). Step 2 is done too: the friend's v4 is accepted as a fixed copy (2026-12-23, changed once in step 11).
+mode, merged into `main` 2026-12-23), step 8 (2026-12-23), step 9 (2026-12-23), step 10 (2026-12-30), step 11
+(2026-12-30) and step 12 (2026-12-31). Step 2 is done too: the friend's v4 is accepted as a fixed copy (2026-12-23,
+changed once in step 11).
 
 ## How to use this plan
 
@@ -156,7 +157,7 @@ mode, merged into `main` 2026-12-23), step 8 (2026-12-23), step 9 (2026-12-23), 
 | 9 | Inventories, reserved items and the magic shop as references | 6, 8 | done 2026-12-23 on `new_item_data` |
 | 10 | Migration script | 9 | done 2026-12-30 on `new_item_data` |
 | 11 | Dry run on a fresh prod dump | 2, 10 | done 2026-12-30 on `new_item_data` |
-| 12 | Rehearsal on the test app | 3, 7, 11 | todo |
+| 12 | Rehearsal on the test app | 3, 7, 11 | done 2026-12-31 on `new_item_data` |
 | 13 | Prod cutover | 3, 4, 5, 12 | todo |
 | 14 | Cleanup | 13, then ~2 weeks | todo |
 
@@ -855,74 +856,196 @@ Outcome: done 2026-12-30 on `new_item_data`, accepted by the user.
 
 **Done when:** everything works, and the rollback below has been tried once.
 
-Outcome:
+Outcome: done 2026-12-31 with the code of `f4e7bd8`. The cutover ran twice, with the whole rollback in between. Test is
+on the new version, with maintenance mode off. No code had to change.
+- **Data:** prod's `players`, `player_characters`, `player_inventories`, `magic_shop_items` and `magic_shop_last_date`
+  from the 2026-12-30 16:15 UTC dump replaced test's. 27 Active players without a message on the test server became
+  Inactive, and the ids of the prod bot's messages were left out.
+- **Migration:** 1,068 entries in 60 lists the first time, 1,070 the second. The report was the same as step 11's, with
+  the same 9 rows outside the catalog. Every entry read back right, and a comparison of the dumps from before and after
+  agreed.
+- **Tried, and right in Firebase:**
+  - website: inventories, both shops, a purchase that stacks on a migrated copy, an item with variants, a consumable,
+    selling, deleting and setting a holder. A page loaded before the new shop sold nothing (409).
+  - bot: its inventory message shows the variants, and the backend finds every item again when the bot writes a player
+    back without `item_id`. Also buying, selling, dummy items, reserving, buying the reserved item, and the new shop it
+    posts at startup.
+  - a copy refunds at the rarity it was bought at: Mithral Armor, bought as minor, gave 1 token back, not 4.
+- **Rollback:** the restore's report listed exactly what had changed. All 60 lists were equal to the dump afterwards,
+  and the database was the same as before the rehearsal, rules included. The old version showed the old inventories and
+  sold from both shops.
+- **An open ssh session doesn't keep the machine running.** Fly stopped it 5 min 44 s after its start, in the middle of
+  a command. With a request to `GET /` every 45 seconds it was never stopped, but the website and the bot were connected
+  for part of that time too. Step 13 has the loop.
+- **Memory:** the scripts need at most 100 MB, and at least 213 MB stayed available. Nothing was killed.
+- `flyctl ssh console` sees `MAINTENANCE_MODE` and starts in `/app`. Both backup downloads work during maintenance.
+- The bot can keep running: it reconnected by itself after every maintenance.
+- The Dockerfile pins no versions, so prod's image can get newer packages than the rehearsed one, which has
+  Flask-SocketIO 5.7.3 and SQLAlchemy 2.1.10. Decided by the user, 2026-12-31: they stay unpinned.
+- Found, but not part of this plan: when the bot writes a player back, the player's `last_played` is lost, because the
+  bot doesn't know the field. `/get_inactive_players` then lists them. `main` does the same.
 
 ### 13. Prod cutover (you + Claude)
 
-1. Announce the downtime.
-2. Stage `MAINTENANCE_MODE=1` (`fly secrets set --stage`), then deploy `new_item_data` to prod. Set
-   `CURRENT_ENV = PROD` locally only for the deploy, then set it back to DEV.
-3. Take a fresh Firebase dump and a SQLite backup (step 3's endpoints), and keep both. The rollback restores from this
-   dump, so it has to be from after maintenance mode went on and before the migration.
-4. Upload the catalog JSON and the merge map (step 11's Outcome names both).
-   - Run the importer with `--apply`. If the catalog is today's `all_items2`, it needs `--legacy-shops` (Q14).
-   - Run the migration with `--live` but without `--apply`. "Items made outside the catalog" should list only step 11's 9
-     rows. Any other name is new since step 11, and may belong in the merge map.
-   - Run the migration with `--live --apply`, then read the verification.
-5. Unset maintenance mode. Right away, have an admin post a new magic shop with the bot's `$shop.generate.<levels>` in the
-   shop channel, because the old one can hold banned items (step 11). Smoke-test as in step 12, and watch `flyctl logs`.
+You run every command that touches prod. The times are from the second run of step 12. From the start of the deploy to
+maintenance off it took just under 3 minutes, with the catalog and the merge map already uploaded. Allow 15 minutes, to
+read the reports.
 
-**Rollback:**
-1. Turn maintenance mode on: `flyctl secrets set MAINTENANCE_MODE=1 -a common-dnd-backend`.
-2. Restore `player_inventories`, `players/*/reserved_items` and `magic_shop_items` from the Firebase dump that the cutover
-   took in its step 3. Upload the dump to `/data` on the machine (`flyctl ssh sftp shell -a common-dnd-backend`), where
-   the merge map is since the cutover. Then, on the machine (`flyctl ssh console -a common-dnd-backend`), do a dry run,
-   read its report, and apply it:
+**Before the day:**
+- The running bot has to show variants (`common-dungeon-bot` PR #58), or `Greatsword +1` reads `+1 Weapon` in Discord.
+- Announce the downtime.
+- An upgrade of a copy of prod's 2026-12-30 SQLite backup adds only the `item` table and keeps all 36 rules.
+
+**The commands**, from the repo root, on `new_item_data` with a clean tree:
+
+1. Prepare the shell, and write down the image that prod runs now. The rollback redeploys it. Expect v92, unless
+   something was deployed since 2026-12-30.
 
    ```
-   cd /app
-   python tools/migrate_items_to_sql.py --env prod --live --restore /data/<dump>.json \
-       --merge-map /data/2026-12-30_merge_map.json | tee /data/restore_report.txt
-   python tools/migrate_items_to_sql.py --env prod --live --restore /data/<dump>.json \
-       --merge-map /data/2026-12-30_merge_map.json --apply
+   A=common-dnd-backend; F=~/.fly/bin/flyctl; U=https://common-dnd-backend.fly.dev
+   ITEMS=~/pCloudDrive/DnD/common_dnd/development/items_catalog_v2
+   OUT=~/common-dnd-cutover; mkdir -p -m 700 $OUT
+   sha256sum $ITEMS/2026-12-30_items_2026_v4_fixed.json $ITEMS/2026-12-30_merge_map.json   # as in step 11's Outcome
+   $F releases --image -a $A | head -4
+   $F secrets list -a $A
+   ```
+
+2. Upload the files (about 7 s). This can be done before the downtime.
+
+   ```
+   $F ssh sftp put -a $A $ITEMS/2026-12-30_items_2026_v4_fixed.json /data/2026-12-30_items_2026_v4_fixed.json
+   $F ssh sftp put -a $A $ITEMS/2026-12-30_merge_map.json /data/2026-12-30_merge_map.json
+   ```
+
+3. Set `CURRENT_ENV = Environment.PROD` in `config/environment.py`, and switch `fly.toml` to the prod block. Check both
+   with `git diff`, then deploy (55 to 100 s, mostly the build, while the old version still answers). Then undo both
+   changes.
+
+   ```
+   $F secrets set --stage MAINTENANCE_MODE=1 -a $A
+   $F deploy -a $A -y --ha=false
+   git restore config/environment.py fly.toml
+   curl -s $U/static_shop_items   # {"message":"Down for maintenance"}
+   ```
+
+4. Keep the machine running, in a second terminal, until maintenance mode is off:
+
+   ```
+   while true; do curl -s -o /dev/null -w '%{http_code} ' https://common-dnd-backend.fly.dev/; sleep 45; done
+   ```
+
+5. Download the Firebase dump and a SQLite backup, and upload the dump (1 to 6 s, then 4 to 8 s). The rollback restores
+   from this dump, so it has to be from after maintenance mode went on and before the migration.
+
+   ```
+   backup() { curl -sSf -H @<(sed -n 's/^BACKUP_PASSWORD=/Authorization: Bearer /p' .env | tr -d "\"'") -o $2 $U/$1; }
+   backup download_all_data $OUT/before_migration_firebase.json
+   backup download_sqlite_backup $OUT/before_migration_sqlite.db
+   ls -la $OUT
+   $F ssh sftp put -a $A $OUT/before_migration_firebase.json /data/before_migration_firebase.json
+   ```
+
+6. Dry runs (5 s and 6 s). Nothing is written yet: the migration imports the catalog into a scratch database only.
+
+   ```
+   $F ssh console -a $A -C "python tools/import_items.py /data/2026-12-30_items_2026_v4_fixed.json" \
+       | tee $OUT/import_dry_run.txt | grep -E '^(Created|Updated|Retired|Refused|Written|Dry)'
+   $F ssh console -a $A -C "python tools/migrate_items_to_sql.py --env prod --live --merge-map /data/2026-12-30_merge_map.json --catalog /data/2026-12-30_items_2026_v4_fixed.json" \
+       | tee $OUT/migrate_dry_run.txt
+   ```
+
+   - The importer should create 2,437 items, and update, retire and refuse none.
+   - "Items made outside the catalog" should list only step 11's 9 rows. Any other name is new since step 11, and may
+     belong in the merge map.
+   - The verification should list 0 entries.
+
+7. Write it (4 s and 6 s). Go on to the second command only after "Written."
+
+   ```
+   $F ssh console -a $A -C "python tools/import_items.py /data/2026-12-30_items_2026_v4_fixed.json --apply" \
+       | tee $OUT/import_apply.txt | grep -E '^(Created|Updated|Retired|Refused|Written|Dry)'
+   $F ssh console -a $A -C "python tools/migrate_items_to_sql.py --env prod --live --merge-map /data/2026-12-30_merge_map.json --apply" \
+       | tee $OUT/migrate_apply.txt
+   ```
+
+   It should end with "Verification of the live data: what doesn't read back right (0)". If it lists anything, leave
+   maintenance mode on and look into it first.
+
+8. Turn maintenance mode off (about 10 s), and stop the loop of point 4.
+
+   ```
+   $F secrets unset MAINTENANCE_MODE -a $A
+   ```
+
+9. Right away, have an admin post a new magic shop in the shop channel, because the old one can hold banned items (step
+   11): `$shop.generate.4,4,4,4,9,9,9,9,9,9,9,9,14,14,14,14,14,15,15` (the bot's own levels).
+10. Smoke-test as in step 12: an inventory, both shops, one purchase. Watch `$F logs -a $A`.
+11. Merge `new_item_data` into `main` with a pull request (decided by the user, 2026-12-31: after the cutover, not before).
+
+If the catalog were today's `all_items2` instead, the importer would need `--legacy-shops` (Q14).
+
+**Rollback** (about 4 minutes; tried on test 2026-12-31). It uses the variables of point 1, and `backup` of point 5.
+
+1. Turn maintenance mode on, and start the loop of point 4 again. It matters more here: a machine that stops and starts
+   between the downgrade and the redeploy upgrades its database again.
+
+   ```
+   $F secrets set MAINTENANCE_MODE=1 -a $A
+   ```
+
+2. Restore `player_inventories`, `players/*/reserved_items` and `magic_shop_items` from the dump of the cutover's point
+   5, which is on the machine since then. Do a dry run, read its report, and apply it (4 s each):
+
+   ```
+   backup download_all_data $OUT/before_restore_firebase.json
+   $F ssh console -a $A -C "python tools/migrate_items_to_sql.py --env prod --live --restore /data/before_migration_firebase.json --merge-map /data/2026-12-30_merge_map.json" \
+       | tee $OUT/restore_report.txt
+   $F ssh console -a $A -C "python tools/migrate_items_to_sql.py --env prod --live --restore /data/before_migration_firebase.json --merge-map /data/2026-12-30_merge_map.json --apply" \
+       | tee $OUT/restore_apply.txt
    ```
 
    - Keep the report. Purchases, sales and other inventory changes since the dump are lost, while the tokens spent or
      refunded stay. It lists per player the entries that disappear, come back or change quantity, for an admin to correct
      by hand after the rollback. A second run no longer shows them.
+   - It doesn't show consumables that were bought, changed holders, or tokens. For the tokens, compare `players` in
+     `before_migration_firebase.json` and `before_restore_firebase.json`.
    - Do this before the downgrade below, which deletes the item names that the report uses.
    - A player deleted since the dump, or whose id was changed, isn't brought back. The report lists them.
-3. Back up the SQLite database, then downgrade it to `ae9ab685406f`, the newest revision the old code has. Without the
-   downgrade, the old code stops at startup with "Can't locate revision identified by 'b08bca9f38c2'". Only the new
-   image can run it, so do it on the machine before the redeploy (`flyctl ssh console -a common-dnd-backend`):
+   - `magic_shop_last_date` isn't restored, so the bot posts the next shop at its usual time.
+3. Back up the SQLite database, then downgrade it to `ae9ab685406f`, the newest revision the old code has (4 s). Without
+   the downgrade, the old code stops at startup with "Can't locate revision identified by 'b08bca9f38c2'". Only the new
+   image can run it, so do it before the redeploy:
 
    ```
-   cd /app
-   python -c "from db import database; open('/data/before_rollback.db', 'wb').write(database.backup_bytes())"
-   alembic downgrade ae9ab685406f
+   backup download_sqlite_backup $OUT/before_rollback_sqlite.db
+   $F ssh console -a $A -C "alembic downgrade ae9ab685406f"
    ```
 
-   - The backup is made on the machine to have it next to the database. `GET /download_sqlite_backup` also works
-     during maintenance.
-   - The downgrade deletes every `item` row. The rules stay.
-4. Redeploy the previous image right away (`flyctl releases`, then `flyctl deploy --image …`). If the new image starts
-   again before that, it upgrades the database again, with an empty `item` table, and step 3 has to be repeated. Fly can
-   cause that by itself: it stops an idle machine and starts it at the next request (`auto_stop_machines`).
-5. Turn maintenance mode off: `flyctl secrets unset MAINTENANCE_MODE -a common-dnd-backend`.
+   The downgrade deletes every `item` row. The rules stay.
+4. Redeploy the previous image right away (27 s), with the prod block active in `fly.toml`, because the deploy reads it.
+   `CURRENT_ENV` doesn't matter here: it's part of the image.
+
+   ```
+   $F deploy -a $A --image <the image of point 1> --rollback -y --ha=false
+   git restore fly.toml
+   ```
+
+   - If the new image starts again before that, it upgrades the database again, with an empty `item` table, and step 3
+     has to be repeated.
+   - An image with step 7 (`main` since 2026-12-23) stays in maintenance mode. An older one opens the app at once.
+5. Turn maintenance mode off, and stop the loop: `$F secrets unset MAINTENANCE_MODE -a $A`.
 6. Have an admin run the bot's `$shop.repost` in the shop channel. The Discord message may list a newer shop than the
    restored one, and the bot buys by index only.
 
 `all_items2` stays untouched until step 14, so the old code has its catalog again after a rollback. The `item` rows are
 gone then, except in the backup: the next cutover makes them again with the importer and the migration.
 
-Step 2 was tried in memory on 2026-12-30 (step 10's Outcome), and steps 3 and 4 on a scratch database on 2026-12-23, with
-the code of `aea3a36` as the old image. None of them has run on Fly yet. Step 12 does that.
-
 Outcome:
 
 ### 14. Cleanup (after about 2 weeks without problems)
 
 - Take a final dump.
+- Delete the cutover's files from `/data` on both machines, and `~/common-dnd-cutover`. The dumps hold everyone's data.
 - Then remove, with the user's OK for the Firebase parts:
   - the code that reads the old inventory format
   - `all_items2`, `all_items` and `test/all_items*` from Firebase
